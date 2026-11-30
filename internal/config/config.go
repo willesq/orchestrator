@@ -154,8 +154,11 @@ type QueueWorkerSettings struct {
 	// PermissionMode is passed to --permission-mode. Nobody can answer a prompt
 	// in a headless run, so it must be a mode that decides without asking.
 	PermissionMode string `mapstructure:"permission_mode"`
-	Timeout        string `mapstructure:"timeout"`        // per-task wall-clock cap
-	MaxConcurrent  int    `mapstructure:"max_concurrent"` // tasks run at once; 0 is off, held to MaxParallelTasks
+	Timeout        string `mapstructure:"timeout"` // per-task wall-clock cap
+	// ScratchRetention is how long a finished task's scratch directory is kept
+	// for a retry before it is removed.
+	ScratchRetention string `mapstructure:"scratch_retention"`
+	MaxConcurrent    int    `mapstructure:"max_concurrent"` // tasks run at once; 0 is off, held to MaxParallelTasks
 	// AllowedTools maps a worker harness ("claude") to the permission rules its
 	// headless sessions get without asking. Each harness spells its rules its own
 	// way, so lists are kept per harness; only "claude" is used today.
@@ -435,6 +438,7 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("queue.worker.claude_bin", "")
 	v.SetDefault("queue.worker.permission_mode", "auto")
 	v.SetDefault("queue.worker.timeout", "60m")
+	v.SetDefault("queue.worker.scratch_retention", "168h")
 	v.SetDefault("queue.worker.max_concurrent", 1)
 	v.SetDefault("queue.worker.verify.enabled", true)
 	v.SetDefault("queue.worker.verify.timeout", "15m")

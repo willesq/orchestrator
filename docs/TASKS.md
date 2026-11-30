@@ -51,6 +51,7 @@ Settings are changed in Orch.app (Settings → Tasks):
 |---|---|---|
 | `queue.worker.permission_mode` | `auto` | `auto`, `dontAsk`, `acceptEdits` or `plan`; anything else, including `bypassPermissions`, fails the task |
 | `queue.worker.timeout` | `60m` | Per task |
+| `queue.worker.scratch_retention` | `168h` | How long a finished task's own folder is kept for Retry, then removed |
 | `queue.worker.max_concurrent` | `1` | Tasks running at once, 0 to 50; 0 turns the worker off |
 | `queue.max_active` | `20` | Pending plus running, 1 to 50; dispatch fails beyond it |
 | `queue.worker.allowed_tools.claude` | read-only set | Permission rules granted without asking |

@@ -116,6 +116,9 @@ func subsystems(d deps) []supervisor.Unit {
 			reg = models.NewRegistry(d.store)
 		}
 		out = append(out, workerUnit(d.backend, d.settings.Queue.Worker, secretEnv(d.settings), reg, d.taskCtl, d.live, d.taskHub, d.taskPins))
+		if d.store != nil {
+			out = append(out, scratchUnit(d.settings.Queue.Worker, queue.NewSQLTaskStore(d.store)))
+		}
 	}
 	sched := d.docs
 	if sched == nil {
