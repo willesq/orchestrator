@@ -3,6 +3,7 @@ package reviews
 import (
 	"context"
 	"errors"
+	"maps"
 	"strings"
 	"testing"
 )
@@ -12,7 +13,7 @@ import (
 type fakeWorkspaces struct {
 	specs []CheckoutSpec
 	err   error
-	kept  []map[string]bool
+	kept  []Keep
 }
 
 func (f *fakeWorkspaces) Prepare(_ context.Context, spec CheckoutSpec) (Checkout, error) {
@@ -29,7 +30,7 @@ func (f *fakeWorkspaces) Prepare(_ context.Context, spec CheckoutSpec) (Checkout
 	return co, nil
 }
 
-func (f *fakeWorkspaces) Sweep(_ context.Context, keep map[string]bool) {
+func (f *fakeWorkspaces) Sweep(_ context.Context, keep Keep) {
 	f.kept = append(f.kept, keep)
 }
 
@@ -77,8 +78,8 @@ func TestReviewRunsInPreparedCheckout(t *testing.T) {
 	// The sweep keeps the checkout while its review runs, and lets it go
 	// once the verdict is in.
 	w.Tick(ctx)
-	if last := ws.kept[len(ws.kept)-1]; !last[r.Workspace] {
-		t.Errorf("running review's checkout not kept: %v", last)
+	if last := ws.kept[len(ws.kept)-1]; last.Workspaces[r.Workspace] != r.Repo || !last.Repos[r.Repo] {
+		t.Errorf("running review's checkout not kept: %+v", last)
 	}
 	finish(t, w, e, "task-1", VerdictApprove, "LGTM")
 	w.Tick(ctx)
@@ -86,8 +87,16 @@ func TestReviewRunsInPreparedCheckout(t *testing.T) {
 		t.Fatalf("after verdict: %+v", r)
 	}
 	w.Tick(ctx)
-	if last := ws.kept[len(ws.kept)-1]; len(last) != 0 {
-		t.Errorf("finished review's checkout kept: %v", last)
+	if last := ws.kept[len(ws.kept)-1]; len(last.Workspaces) != 0 || !last.Repos[r.Repo] {
+		t.Errorf("finished review's checkout kept, or its watched repo dropped: %+v", last)
+	}
+	// Once nobody watches the repo, its cache can go too.
+	if err := w.Stop(context.Background(), testURL, false); err != nil {
+		t.Fatal(err)
+	}
+	w.Tick(ctx)
+	if last := ws.kept[len(ws.kept)-1]; len(last.Repos) != 0 {
+		t.Errorf("stopped watch still keeps its repo: %+v", last)
 	}
 }
 
@@ -237,19 +246,23 @@ func TestLiveWorkspaces(t *testing.T) {
 	e.tasks["running"] = [2]string{taskRunning, ""}
 	e.tasks["done"] = [2]string{"complete", ""}
 	list := []Review{
-		{State: StateReviewing, Workspace: "/w/reviewing", TaskID: "gone"},
-		{State: StateStopped, Workspace: "/w/stopped-running", TaskID: "running"},
-		{State: StateStopped, Workspace: "/w/stopped-done", TaskID: "done"},
-		{State: StateStopped, Workspace: "/w/stopped-gone", TaskID: "gone"},
-		{State: StateVerdict, Workspace: ""},
+		{Repo: "a/reviewing", State: StateReviewing, Workspace: "/w/reviewing", TaskID: "gone"},
+		{Repo: "a/stopped", State: StateStopped, Workspace: "/w/stopped-running", TaskID: "running"},
+		{Repo: "a/stopped", State: StateStopped, Workspace: "/w/stopped-done", TaskID: "done"},
+		{Repo: "a/closed", State: StateClosed, Workspace: "/w/closed-gone", TaskID: "gone"},
+		{Repo: "a/verdict", State: StateVerdict},
 	}
 	got := w.liveWorkspaces(context.Background(), list)
-	if len(got) != 2 || !got["/w/reviewing"] || !got["/w/stopped-running"] {
-		t.Errorf("kept %v", got)
+	wantDirs := map[string]string{"/w/reviewing": "a/reviewing", "/w/stopped-running": "a/stopped"}
+	if !maps.Equal(got.Workspaces, wantDirs) {
+		t.Errorf("workspaces %v, want %v", got.Workspaces, wantDirs)
+	}
+	if !maps.Equal(got.Repos, map[string]bool{"a/reviewing": true, "a/verdict": true}) {
+		t.Errorf("repos %v", got.Repos)
 	}
 	e.taskErr = errors.New("ledger locked")
-	if got := w.liveWorkspaces(context.Background(), list); len(got) != 4 {
-		t.Errorf("with the ledger unreadable kept %v", got)
+	if got := w.liveWorkspaces(context.Background(), list); len(got.Workspaces) != 4 {
+		t.Errorf("with the ledger unreadable kept %v", got.Workspaces)
 	}
 }
 

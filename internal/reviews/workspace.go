@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/willesq/orchestrator/internal/github"
 )
@@ -328,20 +330,65 @@ func (c *Checkouts) checkout(ctx context.Context, env []string, cache, dir, comm
 	return nil
 }
 
-// Sweep removes every workspace not in keep. A workspace is kept while its
-// review task may still run or resume; everything else under work/ is left
-// over.
-func (c *Checkouts) Sweep(_ context.Context, keep map[string]bool) {
+// compactEvery is how often a kept cache is compacted.
+const compactEvery = 24 * time.Hour
+
+// compactedMarker is touched in a cache each time it is compacted.
+const compactedMarker = "orch-compacted"
+
+// Sweep bounds what reviews leave on disk:
+//   - every workspace not in keep is removed: a workspace stays only while its
+//     review task may still run or resume;
+//   - the cache of a repo with no active watch and no workspace in use is
+//     removed;
+//   - a cache that stays is compacted at most every compactEvery, and only
+//     while no workspace of its repo is in use, since clones borrow its
+//     objects: the PR commits fetched for earlier reviews are dropped, and
+//     only the default branch is kept.
+func (c *Checkouts) Sweep(ctx context.Context, keep Keep) {
+	inUse := map[string]bool{}
+	for _, repo := range keep.Workspaces {
+		inUse[repo] = true
+	}
 	work := filepath.Join(c.Root, "work")
-	entries, err := os.ReadDir(work)
-	if err != nil {
+	if entries, err := os.ReadDir(work); err == nil {
+		for _, e := range entries {
+			dir := filepath.Join(work, e.Name())
+			if _, kept := keep.Workspaces[dir]; e.IsDir() && workID.MatchString(e.Name()) && !kept {
+				_ = os.RemoveAll(dir)
+			}
+		}
+	}
+	caches, _ := filepath.Glob(filepath.Join(c.Root, "repos", "*", "*.git"))
+	for _, cache := range caches {
+		owner := filepath.Dir(cache)
+		repo := filepath.Base(owner) + "/" + strings.TrimSuffix(filepath.Base(cache), ".git")
+		switch {
+		case inUse[repo]:
+		case !keep.Repos[repo]:
+			_ = os.RemoveAll(cache)
+			_ = os.Remove(owner) // only once it is empty
+		default:
+			c.compact(ctx, cache)
+		}
+	}
+}
+
+// compact drops what no ref of cache reaches, if it was not compacted within
+// compactEvery.
+func (c *Checkouts) compact(ctx context.Context, cache string) {
+	marker := filepath.Join(cache, compactedMarker)
+	if info, err := os.Stat(marker); err == nil && time.Since(info.ModTime()) < compactEvery {
 		return
 	}
-	for _, e := range entries {
-		dir := filepath.Join(work, e.Name())
-		if e.IsDir() && workID.MatchString(e.Name()) && !keep[dir] {
-			_ = os.RemoveAll(dir)
-		}
+	args := append(append([]string{}, safeArgs...), "gc", "--quiet", "--prune=now")
+	if _, err := c.Git(ctx, nil, cache, args...); err != nil {
+		log.Printf("pr-reviews: compact %s: %v", filepath.Base(cache), err)
+		return
+	}
+	now := time.Now()
+	if err := os.WriteFile(marker, nil, 0o600); err == nil {
+		_ = os.Chtimes(marker, now, now)
 	}
 }
 

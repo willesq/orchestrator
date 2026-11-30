@@ -588,9 +588,17 @@ closed by then reads as `closed`. A go-ahead for an untrusted author does not ca
     and where the setup came from, and asks for repo-relative paths so posted text never carries
     the local one. A checkout that cannot be made leaves the PR `waiting` with the
     reason, and the next check tries again; the review never falls back to cloning on its own.
-  - Every tick sweeps `work/`: a checkout stays while its row is `reviewing` or its task is still
-    pending or running (a stopped watch's task runs on), so an interrupted task resumes in it.
-    Anything else is removed, and the caches prune their worktree records.
+  - Every tick sweeps what reviews leave on disk:
+    - **Checkouts:** a checkout stays while its row is `reviewing` or its task is still pending or
+      running (a stopped watch's task runs on), so an interrupted task resumes in it. Anything else
+      under `work/` is removed: a finished review, a cancelled or superseded one, a closed or
+      merged PR, a forgotten watch.
+    - **Caches:** a repo's cache is removed once it has no active watch and no checkout in use.
+      Stopping every watch of a repo, or its PRs closing, frees its cache on the next tick.
+    - **Compaction:** a cache that stays is compacted at most once a day with
+      `git gc --prune=now`, and only while none of its checkouts is in use, since the clones borrow
+      its objects. That drops the PR commits fetched for earlier reviews and keeps only the
+      default branch, so a cache stays about the size of one clone of it.
 - **Review setup** is per PR (`WatchPRReview` `set_setup`), changed in the app's review card:
   - `instructions_from`: `default` (the default branch's tip, the default), `base` (the PR's base
     branch, which for a stacked PR is unreviewed), `head` (the PR's own commit), or `none`. `head`

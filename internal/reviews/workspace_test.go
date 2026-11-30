@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // gitFixture is a fake GitHub: a bare acme/app whose default branch is main,
@@ -300,7 +301,10 @@ func TestSweep(t *testing.T) {
 	if err := os.MkdirAll(other, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	f.checkouts.Sweep(ctx, map[string]bool{keep.Dir: true})
+	cache := filepath.Join(f.checkouts.Root, "repos", "acme", "app.git")
+	// A repo nobody watches any more keeps its cache while a review task
+	// still runs from it: the clones borrow its objects.
+	f.checkouts.Sweep(ctx, Keep{Workspaces: map[string]string{keep.Dir: "acme/app"}})
 	if _, err := os.Stat(keep.HeadDir); err != nil {
 		t.Errorf("kept workspace removed: %v", err)
 	}
@@ -310,9 +314,62 @@ func TestSweep(t *testing.T) {
 	if _, err := os.Stat(other); err != nil {
 		t.Errorf("a directory orch did not make was removed: %v", err)
 	}
-	// Nothing to sweep, and no work directory at all, are both fine.
-	f.checkouts.Sweep(ctx, map[string]bool{keep.Dir: true})
-	(&Checkouts{Root: t.TempDir(), Git: ExecGit}).Sweep(ctx, nil)
+	if _, err := os.Stat(cache); err != nil {
+		t.Errorf("cache of a repo in use removed: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(cache, compactedMarker)); !os.IsNotExist(err) {
+		t.Error("cache compacted while a clone borrows it")
+	}
+	run(t, keep.HeadDir, "log", "--oneline", "-1")
+
+	// Watched and idle: compacted, and the PR's commits go.
+	f.checkouts.Sweep(ctx, Keep{Repos: map[string]bool{"acme/app": true}})
+	if _, err := os.Stat(cache); err != nil {
+		t.Fatalf("watched repo's cache removed: %v", err)
+	}
+	if err := exec.Command("git", "-C", cache, "cat-file", "-e", f.head+"^{commit}").Run(); err == nil {
+		t.Error("compaction kept the PR head")
+	}
+	if got := run(t, cache, "rev-parse", "refs/orch/default"); got != f.main {
+		t.Errorf("compaction lost the default branch: %s", got)
+	}
+	// Within a day it is not compacted again; after that it is.
+	marker := filepath.Join(cache, compactedMarker)
+	if _, err := f.checkouts.Prepare(ctx, f.spec(FromDefault, CompareBase, false)); err != nil {
+		t.Fatal(err)
+	}
+	f.checkouts.Sweep(ctx, Keep{Repos: map[string]bool{"acme/app": true}})
+	if err := exec.Command("git", "-C", cache, "cat-file", "-e", f.head+"^{commit}").Run(); err != nil {
+		t.Error("compacted again within a day")
+	}
+	old := time.Now().Add(-compactEvery - time.Minute)
+	if err := os.Chtimes(marker, old, old); err != nil {
+		t.Fatal(err)
+	}
+	f.checkouts.Sweep(ctx, Keep{Repos: map[string]bool{"acme/app": true}})
+	if err := exec.Command("git", "-C", cache, "cat-file", "-e", f.head+"^{commit}").Run(); err == nil {
+		t.Error("not compacted after a day")
+	}
+
+	// Nobody watches it and nothing runs: the cache and its owner go.
+	f.checkouts.Sweep(ctx, Keep{})
+	if _, err := os.Stat(filepath.Dir(cache)); !os.IsNotExist(err) {
+		t.Errorf("unwatched repo's cache kept: %v", err)
+	}
+	// Nothing to sweep, and no directories at all, are both fine.
+	f.checkouts.Sweep(ctx, Keep{})
+	(&Checkouts{Root: t.TempDir(), Git: ExecGit}).Sweep(ctx, Keep{})
+}
+
+func TestCompactFailureIsRetried(t *testing.T) {
+	cache := t.TempDir()
+	c := &Checkouts{Git: func(context.Context, []string, string, ...string) ([]byte, error) {
+		return nil, errors.New("gc failed")
+	}}
+	c.compact(context.Background(), cache)
+	if _, err := os.Stat(filepath.Join(cache, compactedMarker)); !os.IsNotExist(err) {
+		t.Error("a failed compaction counts as done")
+	}
 }
 
 func TestSetupValues(t *testing.T) {

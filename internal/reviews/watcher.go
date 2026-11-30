@@ -34,10 +34,21 @@ const MaxWatch = maxWatchDays * 24 * time.Hour
 type Dispatcher func(ctx context.Context, repo, body string, co Checkout) (string, error)
 
 // Workspaces prepares the checkouts a review runs in and removes those no
-// review needs any more.
+// review needs any more, with the caches of repos nobody watches.
 type Workspaces interface {
 	Prepare(ctx context.Context, spec CheckoutSpec) (Checkout, error)
-	Sweep(ctx context.Context, keep map[string]bool)
+	Sweep(ctx context.Context, keep Keep)
+}
+
+// Keep is what a sweep must leave in place.
+type Keep struct {
+	// Workspaces maps each checkout directory a review task may still run or
+	// resume in to its repo ("owner/name"). A repo with one is in use: its
+	// clones borrow the cache's objects.
+	Workspaces map[string]string
+	// Repos are the repos with an active watch; their caches serve the next
+	// review.
+	Repos map[string]bool
 }
 
 // TaskLookup reads a task's status and result from the dispatch ledger.
@@ -410,22 +421,26 @@ func (w *Watcher) collect(ctx context.Context, url string) {
 	w.mu.Unlock()
 }
 
-// liveWorkspaces are the checkouts of review tasks that may still run or
-// resume: a review under way, or a stopped watch whose task is still going.
-func (w *Watcher) liveWorkspaces(ctx context.Context, list []Review) map[string]bool {
-	keep := map[string]bool{}
+// liveWorkspaces is what the sweep keeps: the checkouts of review tasks that
+// may still run or resume (a review under way, or a stopped watch whose task
+// is still going), and the repos of active watches.
+func (w *Watcher) liveWorkspaces(ctx context.Context, list []Review) Keep {
+	keep := Keep{Workspaces: map[string]string{}, Repos: map[string]bool{}}
 	for _, r := range list {
+		if r.Active() {
+			keep.Repos[r.Repo] = true
+		}
 		if r.Workspace == "" {
 			continue
 		}
 		if r.State == StateReviewing {
-			keep[r.Workspace] = true
+			keep.Workspaces[r.Workspace] = r.Repo
 			continue
 		}
 		status, _, found, err := w.Task(ctx, r.TaskID)
 		// An unreadable ledger keeps it: a later sweep can still remove it.
 		if err != nil || (found && (status == taskPending || status == taskRunning)) {
-			keep[r.Workspace] = true
+			keep.Workspaces[r.Workspace] = r.Repo
 		}
 	}
 	return keep
