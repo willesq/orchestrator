@@ -1267,6 +1267,7 @@ Unit names are a public contract (`orch restart <name>`).
 |---|---|---|---|---|
 | `qdrant` | Run + Stop | — | `rag.qdrant.mode: binary` | run the native engine from `<data>/bin/qdrant` |
 | `workflow-worker` | Run + Stop | — | `queue.worker.enabled` and `max_concurrent` above 0 | durable task worker, `max_concurrent` parallel |
+| `task-scratch` | Tick | hourly | with the worker (needs `orch.db`) | remove finished tasks' scratch folders after `queue.worker.scratch_retention` ([tasks.md](tasks.md)) |
 | `sources-scheduler` | Tick | `sources.scan_interval` (5m) | always | refresh due web/repo/owner sources |
 | `docs-scheduler` | Tick | `docs.scan_interval` (1m) | always | sync GitHub owners' repo markdown |
 | `pr-reviews` | Tick | 15 s; each watched PR read from GitHub every 2 minutes or when changed | always (needs `orch.db`) | review watched PRs once ready and post what the user opted in to ([tasks.md](tasks.md#pr-review-watch)) |

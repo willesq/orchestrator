@@ -125,7 +125,14 @@ claude -p --output-format json --permission-mode <mode>
   comma or leading `-` are dropped.
 - **Prompt** on stdin: the task body with instructions that the run is headless, the final message
   is the result, and a blocked run starts with `BLOCKED:`. Resuming sends a continue prompt.
-- **Directory:** the dispatch cwd, or a private scratch directory `<data>/tasks/<id>`.
+- **Directory:** the dispatch cwd, or a private scratch directory `<data>/tasks/<id>`. A
+  cancelled task's scratch directory is removed when it ends. A finished one (complete, failed or
+  blocked) is kept for `queue.worker.scratch_retention` (7 days) so `orch task --retry` can resume
+  in it. The hourly `task-scratch` unit then removes it, with whatever the session cloned or
+  downloaded there. Pending and running tasks are never touched. A folder whose task the ledger
+  no longer has goes once it has been untouched for the same period. Only names shaped like a
+  task ID directly under `<data>/tasks/` are considered, and symlinks are never followed. A retry
+  after removal still resumes the session, in an empty folder.
 - **Pin:** once the process starts, orchd pins the session ID to the space the dispatch recorded,
   under an applied spaces policy ([task pins](daemon.md#task-pins)). The task's records are
   placed there and the tool guard judges its calls there, so a task dispatched from one space
