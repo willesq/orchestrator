@@ -102,6 +102,8 @@ func buildFields() []Field {
 		{Key: keyWorkerEnabled, Section: SectionTasks, Label: "Worker enabled", Type: TypeBool, Hidden: true},
 		{Key: "queue.worker.timeout", Section: SectionTasks, Label: "Task timeout", Type: TypeDuration,
 			Help: "Longest one task may run."},
+		{Key: "queue.worker.scratch_retention", Section: SectionTasks, Label: "Keep task folders for", Type: TypeDuration,
+			Help: "How long a finished task's own folder, and what it cloned or downloaded there, is kept so Retry can resume in it."},
 		{Key: "queue.worker.permission_mode", Section: SectionTasks, Label: "Permission mode", Type: TypeEnum, Sensitive: true,
 			Options: []string{"auto", "dontAsk", "acceptEdits", "plan"},
 			Help:    "How headless Claude Code sessions decide on tool use. Nobody can answer a prompt, and bypassPermissions is refused."},

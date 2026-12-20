@@ -118,6 +118,7 @@ does not leave its services down until someone notices. When orchd cannot run at
 | `queue.worker.claude_bin` | found automatically | Claude Code binary |
 | `queue.worker.permission_mode` | `auto` | `auto`, `dontAsk`, `acceptEdits` or `plan` |
 | `queue.worker.timeout` | `60m` | per task |
+| `queue.worker.scratch_retention` | `168h` | how long a finished task's scratch folder is kept |
 | `queue.worker.max_concurrent` | `1` | parallel tasks, 0 to 50; 0 turns the worker off |
 | `queue.worker.allowed_tools.claude` | read-only git/ls/go test/go vet/gh pr view/orch search set | rules granted without asking |
 | `queue.worker.verify.enabled` | `true` | test a task's changes before completing it |
