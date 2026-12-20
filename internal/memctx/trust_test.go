@@ -121,7 +121,10 @@ func TestFlaggingAHugeHitIsBounded(t *testing.T) {
 		h := &orchdv1.SearchHit{SourceUri: "manual://" + big, Heading: big, Text: big}
 		start := time.Now()
 		Flagged(h)
-		if d := time.Since(start); d > 100*time.Millisecond {
+		// Reason: a bounded scan takes ~30 ms locally and ~120 ms on a shared CI
+		// runner; an unbounded one reads ~2000x more and takes seconds, so 1 s
+		// still catches it without failing on a slow runner.
+		if d := time.Since(start); d > time.Second {
 			t.Errorf("Flagged on an 8 MiB %q hit took %v", unit, d)
 		}
 	}
