@@ -29,4 +29,14 @@ struct PRReviewSetupTests {
         let both = PRReviewSetup(instructionsFrom: .base, projectHooks: .on).warning
         #expect(both.contains("pr base branch") && both.contains("hooks and MCP servers"))
     }
+
+    @Test func everyChoiceHasALabel() {
+        for source in PRReviewInstructionsSource.allCases {
+            #expect(!source.label.isEmpty && !source.explanation.isEmpty)
+        }
+        #expect(PRReviewInstructionsSource.allCases.map(\.label) == ["Default branch", "PR base branch", "PR head", "None"])
+        #expect(PRReviewComparison.allCases.map(\.label) == ["PR base", "Default branch"])
+        #expect(PRReviewProjectHooks.allCases.map(\.label) == ["Automatic", "On", "Off"])
+        #expect(PRReviewSetup(projectHooks: .on).warning.contains("settings, hooks and MCP servers will run"))
+    }
 }
