@@ -3,7 +3,7 @@
   "plan_id": "orch-memory-spaces",
   "title": "orch memory spaces: isolation of memory, sessions and tools across contexts",
   "created": "2026-11-08",
-  "updated": "2026-11-15",
+  "updated": "2026-12-23",
   "repo": "willesq/orchestrator",
   "base_commit": "5796fa6",
   "origin": {
@@ -656,6 +656,11 @@
         "id": "D-82",
         "decision": "The user waives the hands-on acceptance checks for SP-072.1.a1, SP-048 (RC-451), SP-054.1.a2, SP-052.1.a1, SP-079.1.a3 and SP-077.1.a4. Each item's evidence records 'waived by user on 2026-11-15 (D-82)' plus the automated tests and snapshots that cover it. Each feature is marked done once its PR is merged on main. This supersedes D-70/D-79's deferral.",
         "date": "2026-11-15"
+      },
+      {
+        "id": "D-83",
+        "decision": "SP-064 (optional OpenAPPA label source) stays deferred until the user raises it again. D-75's trigger (OpenAPPA reaching a stable wire format) no longer prompts a revisit by itself: sessions do not check OpenAPPA's status, propose SP-064, or record reconvene items about it unless the user asks. SP-064 stays blocked and does not hold up closing the plan.",
+        "date": "2026-12-23"
       }
     ],
     "recommended_pending_confirmation": [],
@@ -4350,6 +4355,10 @@
     {
       "date": "2026-11-15",
       "change": "D-81 settles RC-1450 (DM search stays operator-only) and adds SP-083 (DM search in Orch.app); D-82 waives the hands-on checks of SP-072, SP-048, SP-054, SP-052, SP-079 and SP-077, which are now done; a sandbox temp path in SP-046's evidence replaced with a placeholder."
+    },
+    {
+      "date": "2026-12-23",
+      "change": "D-83 keeps SP-064 deferred until the user raises it again."
     }
   ],
   "plan_location": {
@@ -4424,7 +4433,7 @@
     "next_rc_block": "RC-1950",
     "queued": [],
     "d_ids_reserved": [],
-    "next_d_id": "D-83",
+    "next_d_id": "D-84",
     "proto_slot": {
       "holder": "none",
       "next": "none"
