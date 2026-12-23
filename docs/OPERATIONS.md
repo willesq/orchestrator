@@ -67,7 +67,9 @@ memory or tasks; the hooks, MCP servers and plugins stay installed. Instruction 
 new sessions; turning integration back on restores everything. Fully off also stops session records and summaries, session
 pins and the command log, and refuses new tasks; it cannot be chosen while a spaces policy is
 applied, and a spaces policy can only be applied while integration is on. `orch harness off` first lists running and waiting tasks it would interrupt.
-`orch status` shows the mode under harness wiring.
+`orch status` shows the mode under harness wiring. In Orch.app, the Claude tab's first row has
+**Disable…** (a sheet with the same choices and the tasks it would interrupt); while disabled, a
+banner across the top of the window and the menu bar panel has **Turn Back On**.
 
 ## Spaces
 

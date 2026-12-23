@@ -77,11 +77,14 @@ struct ClaudeView: View {
     }
 
     @AppStorage("claudeSection") private var section: Section = .hooks
+    @Environment(HarnessIntegrationModel.self) private var harness
     @State private var adding: SettingDraft?
     @State private var query = ""
 
     var body: some View {
         VStack(spacing: 0) {
+            HarnessIntegrationRow(model: harness)
+                .padding([.horizontal, .top])
             ClaudeHeader(model: model, section: $section)
                 .padding([.horizontal, .top])
                 .padding(.bottom, 8)
