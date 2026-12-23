@@ -192,6 +192,38 @@ a policy, so an upgrade never changes what is enforced. orchd stores that value 
 (`spacesSwitchAtStart`, logged as `orchd:keep-on`). The operator's "off" is stored as a row
 ([config.md](config.md#spaces-switch)), so it is kept. A store orchd cannot read keeps spaces on.
 
+### Harness integration switch
+
+The setting `harness.mode` ([config.md](config.md#harness-integration-switch)) turns what sessions
+get back from orch off without unwiring any harness (`internal/daemon/harness_switch.go`):
+
+- **Changing it.** Only through `SetConfig`, with `harness.mode` the only key, confirmed, by the
+  operator (`refuseNonOperator`; while a policy is applied, Orch.app alone, since the key is
+  Sensitive). A recovery-mode orchd can change it too.
+- **`off` under a policy is refused** (`FailedPrecondition`), including a policy kept while
+  spaces are switched off (`policyApplied`, as for the operator). `off` records nothing, which would
+  leave guarded spaces with no enforcement and no command log; `record_only` keeps the log.
+- **A policy is applied only while the mode is `on`.** `ApplySpaces` is refused while it is
+  `record_only` or `off`, or cannot be read. Reason: disabled, the guard enforces nothing, and
+  the mode may have been chosen before any policy existed, when a process tree alone counted as
+  the operator (D-71); turned on first, a disabled mode under the policy is Orch.app's alone. The
+  check and the switch both run under the config service's lock, so neither can slip between the
+  other's check and change. A legacy `config.yaml` import never sets `harness.mode`.
+- **The mode file.** orchd writes `<data>/harness_mode` (owner-only, atomic) at startup and
+  after every change, so the hooks, which run on every tool call, need not open `orch.db`. A
+  write that fails removes the file, so readers fall back to `orch.db` rather than trust an old
+  `on`; a store orchd cannot read at startup removes it too.
+- **Dispatch.** While the mode is `off`, `Dispatch` is refused (`FailedPrecondition`): a task whose
+  session orch neither pins nor records can be neither tracked nor verified. Tasks already
+  waiting still start; `orch harness off` lists them first. A store orchd cannot read refuses
+  the task too.
+- **Accepted risks.** With no policy applied, the operator is a process tree, so an agent that
+  detaches a process from its session could switch the mode, as it could any Sensitive setting
+  (D-71); `orch status` and the session-free `orch harness` show the mode. An agent that can write
+  orch's data directory can plant a mode file saying `on`, which turns output and recording back
+  on against the operator's choice but never weakens enforcement; orchd rewrites the file on the
+  next change or start.
+
 ### Session pins
 
 Each interactive session is pinned once, at SessionStart (SP-010, INV-05). The pin is a row in

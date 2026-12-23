@@ -41,6 +41,33 @@ read does it read `orch.db`. A snapshot from an orchd that predates the switch, 
 cannot be read, counts as on, so the guard keeps deciding (fail closed). `orch install` writes no
 tool hooks while spaces are off ([install.md](install.md)).
 
+### Harness integration
+
+While harness integration is disabled ([harness switch](daemon.md#harness-integration-switch)),
+the hooks stay installed but print nothing, so a session gets nothing back from orch
+(`internal/hook/harness_mode.go`). Empty stdout with exit 0 is what every harness treats as "no
+output", which is why nothing is printed rather than an empty JSON object: some harnesses add a
+`session-start` or `user-prompt-submit` hook's plain stdout to the session as text.
+
+- **`off`** returns before parsing anything. The hook drains stdin (up to the payload cap, so the
+  harness never sees the pipe close early) and does nothing else: no record, checkpoint, ingest,
+  summary, pin, command log entry, event or hand-off.
+- **`record_only`** runs everything that records the session and drops everything that answers
+  it:
+
+| Event | Still runs | Dropped |
+|---|---|---|
+| `session-start` | `PinSession` (spaces on) | the digest, the enforcement and sandbox notices (no `GetEnforcement`), the resume brief, marking streams seen |
+| `user-prompt-submit` | nothing records here; prompts reach memory through the transcript | the updates block and prompt context (no `Search`); nothing is marked delivered, so a later session gets them |
+| `stop`, `pre-compact`, `subagent-stop`, `post-tool-use` | unchanged | nothing (they print nothing) |
+| `session-end` | unchanged: the record, `Ingest`, `SummarizeSession`, the hand-off, `EndSession` | nothing |
+| `pre-tool-use`, `cwd-changed` | the guard and terms decision, sent to the command log with `guard_enforced` false and the verdict it would have given (spaces on) | the deny and the refusal event |
+
+The hook reads the mode with `harnessmode.Load`: the mode file orchd writes is trusted only when it
+says `on`; any other value, or no file, is confirmed against `orch.db` read-only. Reason: agents
+can write files in orch's data directory, so a planted file must never stop recording or the
+guard; at worst it turns output back on. A store that cannot be read counts as `on`.
+
 ## Tool hooks
 
 `pre-tool-use` (before every tool call) and `cwd-changed` record what an agent does for the spaces

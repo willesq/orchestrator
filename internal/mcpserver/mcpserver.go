@@ -159,7 +159,7 @@ func NewRAG(client orchdv1.OrchdClient) *server.MCPServer {
 		mcp.WithNumber("limit", mcp.Description("max sources to return (default 50, 0 for all)")),
 		mcp.WithString("since", mcp.Description(sinceHelp)),
 		mcp.WithString("until", mcp.Description(untilHelp)),
-	), rt.listSources)
+	), gated(toolRead, rt.listSources))
 	s.AddTool(mcp.NewTool("rag_delete_source",
 		mcp.WithDescription("Permanently delete every chunk belonging to one source URI. "+
 			"Unrecoverable: there is no undo. Confirm with the user before calling, and only "+
@@ -167,7 +167,7 @@ func NewRAG(client orchdv1.OrchdClient) *server.MCPServer {
 		mcp.WithString("source_uri", mcp.Required(), mcp.Description("the exact source URI to remove")),
 		mcp.WithBoolean("confirm", mcp.Required(),
 			mcp.Description("must be true; set it only after the user has asked for this exact URI to be deleted")),
-	), rt.deleteSource)
+	), gated(toolRead, rt.deleteSource))
 	s.AddTool(mcp.NewTool("rag_search",
 		mcp.WithDescription("Search the orchestrator RAG knowledge store. Results show when dated content "+
 			"happened, in UTC. For questions about a period (yesterday, this week), pass since/until."),
@@ -182,7 +182,7 @@ func NewRAG(client orchdv1.OrchdClient) *server.MCPServer {
 		mcp.WithNumber("per_source", mcp.Description("most results one source may return (default rag.search.per_source)")),
 		mcp.WithString("since", mcp.Description(sinceHelp)),
 		mcp.WithString("until", mcp.Description(untilHelp)),
-	), rt.search)
+	), gated(toolRead, rt.search))
 	s.AddTool(mcp.NewTool("rag_ingest_text",
 		mcp.WithDescription("Ingest text into the orchestrator RAG store. Ingesting again with the same source_uri "+
 			"replaces that memory entirely: to correct a memory you wrote that turned out wrong, re-ingest the "+
@@ -192,7 +192,7 @@ func NewRAG(client orchdv1.OrchdClient) *server.MCPServer {
 		mcp.WithString("source_uri", mcp.Required(), mcp.Description("stable source URI; reuse it to update or correct a memory")),
 		mcp.WithString("source_type", mcp.Description("source type (default manual)")),
 		mcp.WithString("scope", mcp.Description("scope tag")),
-	), rt.ingest)
+	), gated(toolIngest, rt.ingest))
 	return s
 }
 
@@ -316,11 +316,11 @@ func NewQueue(client orchdv1.OrchdClient) *server.MCPServer {
 		mcp.WithString("status", mcp.Description("filter: pending | in_progress | complete | failed | blocked")),
 		mcp.WithString("agent", mcp.Description("filter by target agent")),
 		mcp.WithNumber("limit", mcp.Description("max tasks (default 20)")),
-	), qt.list)
+	), gated(toolRead, qt.list))
 	s.AddTool(mcp.NewTool("queue_read",
 		mcp.WithDescription("Read one dispatched task by ID"),
 		mcp.WithString("id", mcp.Required(), mcp.Description("the task ID returned by queue_dispatch")),
-	), qt.read)
+	), gated(toolRead, qt.read))
 	s.AddTool(mcp.NewTool("queue_dispatch",
 		mcp.WithDescription("Dispatch a durable background task. When the queue worker is enabled, orchd runs it "+
 			"as a headless Claude Code session (claude -p --agent <agent>) in cwd and records the agent's "+
@@ -331,14 +331,14 @@ func NewQueue(client orchdv1.OrchdClient) *server.MCPServer {
 		mcp.WithString("cwd", mcp.Description("absolute directory to run in (default: this session's working directory)")),
 		mcp.WithString("task_kind", mcp.Description("route to the model ranked for this kind: "+strings.Join(routing.Kinds, " | "))),
 		mcp.WithString("model", mcp.Description("run on this enabled model instead (<provider>/<slug>, e.g. claude-code/opus)")),
-	), qt.dispatch)
+	), gated(toolDispatch, qt.dispatch))
 	s.AddTool(mcp.NewTool("model_recommend",
 		mcp.WithDescription("Recommend the model for a kind of task, from the routing table orch keeps. Returns the "+
 			"provider, model, optional effort, a rationale, and how many observed outcomes back it (evidence_n); "+
 			"confidence is low until outcomes accumulate. A claude-code alias (opus, sonnet, haiku, fable) can be "+
 			"passed as the Agent tool's model."),
 		mcp.WithString("task_kind", mcp.Required(), mcp.Description(strings.Join(routing.Kinds, " | "))),
-	), qt.recommend)
+	), gated(toolRead, qt.recommend))
 	return s
 }
 

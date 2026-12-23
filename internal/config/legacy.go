@@ -76,6 +76,13 @@ func ImportLegacy(ctx context.Context, db *sql.DB, path string) (ImportReport, e
 		if !file.IsSet(f.Key) {
 			continue
 		}
+		if f.Key == KeyHarnessMode {
+			// Reason: no config.yaml ever held it, so one that does was
+			// written by something else; the switch is the operator's
+			// through orchd alone.
+			rep.Invalid = append(rep.Invalid, f.Key)
+			continue
+		}
 		var val any
 		switch f.Key {
 		case keyMaxActive, keyMaxConcurrent:

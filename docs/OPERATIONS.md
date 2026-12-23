@@ -3,7 +3,7 @@
 ## Status
 
 `orch status` reports on everything: `orchd` and each subsystem (last tick, restarts), the
-vector store, on-disk stores and their freshness, harness wiring drift (items you turned off in orch are reported as `N disabled by you`, not
+vector store, on-disk stores and their freshness, harness integration when it is disabled, harness wiring drift (items you turned off in orch are reported as `N disabled by you`, not
 drift), while spaces are on a `<harness> tool hooks` line per harness (whether its tool calls
 reach orchd; Gemini is listed as not covered by spaces) and a `spaces` section once a policy
 revision exists, the `safety-net` line
@@ -48,6 +48,23 @@ imports what changed outside orch; it never writes. A change is written at once,
 backup to `~/.local/share/orch/backups`, and refused if the file changed underneath (try again).
 A file that does not parse shows as an error and blocks changes until it is fixed. State is per
 machine. See [internals/settings.md](internals/settings.md).
+
+## Harness integration
+
+To stop orch answering agent sessions without unwiring anything:
+
+```sh
+orch harness                         # show the mode
+orch harness off --confirm           # record-only: sessions get nothing back, still recorded
+orch harness off --confirm --no-record   # fully off: nothing returned, nothing recorded
+orch harness on
+```
+
+Disabled, hooks print nothing and orch's MCP tools return no memory or tasks; the hooks, MCP
+servers and plugins stay installed. Fully off also stops session records and summaries, session
+pins and the command log, and refuses new tasks; it cannot be chosen while a spaces policy is
+applied, and a spaces policy can only be applied while integration is on. `orch harness off` first lists running and waiting tasks it would interrupt.
+`orch status` shows the mode under harness wiring.
 
 ## Spaces
 
