@@ -135,6 +135,9 @@ type Deps struct {
 	SpaceLogins func(ctx context.Context) ([]*orchdv1.SpaceLogin, error)
 	// HarnessMode reads the harness integration switch; nil leaves it out.
 	HarnessMode func() harnessmode.Mode
+	// HarnessRemovesImports reports whether disabled integration takes
+	// orch's imports out of the instruction files; nil is no.
+	HarnessRemovesImports func() bool
 }
 
 // Collect assembles the report in a fixed section order.
@@ -284,7 +287,8 @@ func buildLine(running string) Line {
 func harnessSection(d Deps) Section {
 	sec := Section{Title: "harness wiring"}
 	if d.HarnessMode != nil {
-		if l, ok := harnessModeLine(d.HarnessMode()); ok {
+		removes := d.HarnessRemovesImports != nil && d.HarnessRemovesImports()
+		if l, ok := harnessModeLine(d.HarnessMode(), removes); ok {
 			sec.Lines = append(sec.Lines, l)
 		}
 	}

@@ -44,7 +44,8 @@ tool hooks while spaces are off ([install.md](install.md)).
 ### Harness integration
 
 While harness integration is disabled ([harness switch](daemon.md#harness-integration-switch)),
-the hooks stay installed but print nothing, so a session gets nothing back from orch
+the hooks stay installed but print nothing, so a session gets nothing back from orch (orch's
+instruction files load nothing either; see [install.md](install.md#common))
 (`internal/hook/harness_mode.go`). Empty stdout with exit 0 is what every harness treats as "no
 output", which is why nothing is printed rather than an empty JSON object: some harnesses add a
 `session-start` or `user-prompt-submit` hook's plain stdout to the session as text.

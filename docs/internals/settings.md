@@ -85,7 +85,12 @@ files and a poll never interleaves with a write.
   read and hashed; if the hash is unchanged nothing is imported. It writes a file only to put an
   authoritative provider's files back to the stored state (below).
 - **Authoritative providers: orch.db wins.** A provider implementing `settings.Authoritative`
-  owns its files (or the part it manages) outright; `orch-instructions` is the only one. After
+  owns its files (or the part it manages) outright; `orch-instructions` is the only one: the
+  managed block and the module files, rendered as `orch install` does, including the disabled
+  state of [harness integration](install.md#common). While integration is disabled it also writes
+  the shared policy and the on-demand policy files, and when it is turned on it restores those it
+  disabled; otherwise only `orch install` repairs them, so a hand edit of them is never
+  overwritten unasked. After
   each look, `Enforce` compares the files with the stored rows and returns what must change; the
   watcher writes it with the same backup, re-read and atomic rename as any change. An import keeps
   the stored choice of an existing row rather than the file's, so a hand edit inside the managed
@@ -246,6 +251,12 @@ guard reads to refuse calls in a checkout whose own settings re-open one (D-67).
   here.
 - A disabled item re-added to its file by another tool shows as on again: the file wins. Not for
   instruction modules, where orch.db wins and orchd removes the import again.
+- The watcher checks an owned file with `Lstat` when it reads it, then writes it later following
+  links in its directories, so a link planted under `~/.config/orch` between the two, or a
+  directory replaced by a link, can redirect the write of orch's fixed text (a module, a policy
+  file or the disabled comment). An existing file with other content is never overwritten, since
+  the write needs the content read to differ from what orch ships. Accepted: such a process can
+  already write those paths; a follow-up could write owned files with `O_NOFOLLOW` along the path.
 - orchd's watcher rewrites the managed block of the real home's entry files, so a session started
   in the seconds between a hand edit and the next poll may load the hand-edited block once.
 - A toggle writes each changed file in turn: if a later file fails, the earlier ones are already

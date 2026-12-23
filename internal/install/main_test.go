@@ -23,5 +23,7 @@ func TestMain(m *testing.M) {
 	// Reason: most tests exercise an install with memory spaces on; the
 	// ones with spaces off (spaces_off_test.go) set it themselves.
 	loadSpacesEnabled = func() (bool, error) { return true, nil }
+	// No test reads the developer's own harness integration switch.
+	loadInstructionsState = func() InstructionsState { return InstructionsState{} }
 	os.Exit(m.Run())
 }

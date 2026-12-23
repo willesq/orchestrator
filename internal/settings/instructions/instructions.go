@@ -27,6 +27,9 @@ type Provider struct {
 	home    string
 	modules func() ([]install.Module, error)
 	assets  func() ([]install.ClaudeAsset, error)
+	// state is what harness integration asks of the instruction files,
+	// read on every poll so a switch takes effect within one.
+	state func() install.InstructionsState
 	// notRegular holds the module paths the last Read found to be a
 	// symlink or other non-regular file. Enforce leaves them alone: the
 	// watcher writes without anyone acting, so following a planted link
@@ -36,7 +39,15 @@ type Provider struct {
 
 // New returns the provider for a home and the modules this build ships.
 func New(home string) *Provider {
-	return &Provider{home: home, modules: install.Modules, assets: install.ClaudeAssets}
+	return &Provider{home: home, modules: install.Modules, assets: install.ClaudeAssets, state: install.LoadInstructionsState}
+}
+
+// WithState makes the provider read what harness integration asks of the
+// instruction files from state, as orchd does from its own store rather
+// than opening orch.db on every poll.
+func (p *Provider) WithState(state func() install.InstructionsState) *Provider {
+	p.state = state
+	return p
 }
 
 // Payload is what a module is listed with: everything the settings UI shows,
@@ -71,8 +82,8 @@ func (*Provider) Kinds() []settings.KindSpec {
 	}
 }
 
-// Read implements settings.Provider: every harness entry file and every
-// module file, so Enforce may rewrite any of them.
+// Read implements settings.Provider: every harness entry file, module file
+// and policy file, so Enforce may rewrite any of them.
 func (p *Provider) Read() (map[string][]byte, error) {
 	mods, err := p.modules()
 	if err != nil {
@@ -87,8 +98,14 @@ func (p *Provider) Read() (map[string][]byte, error) {
 		files[e.Path] = b
 	}
 	p.notRegular = map[string]bool{}
+	owned := make([]string, 0, len(mods))
 	for _, m := range mods {
-		path := install.ModulePath(p.home, m.Slug)
+		owned = append(owned, install.ModulePath(p.home, m.Slug))
+	}
+	for _, f := range install.PolicyFiles(p.home) {
+		owned = append(owned, f.Path)
+	}
+	for _, path := range owned {
 		if info, err := os.Lstat(path); err == nil && !info.Mode().IsRegular() {
 			p.notRegular[path] = true
 			files[path] = nil
@@ -132,9 +149,12 @@ func (p *Provider) Observe(map[string][]byte) ([]settings.Item, error) {
 
 // Enforce implements settings.Authoritative: each wired entry file's managed
 // block loads exactly the enabled modules, and, once any harness is wired,
-// each module file matches what this build ships. An entry with broken
-// markers, or a module path that is not a regular file, is reported and
-// skipped without holding up the rest.
+// each module and policy file matches what this build ships. While harness
+// integration is disabled those files hold install.DisabledFileBody, and the
+// block is emptied when the imports are to be removed
+// (install.InstructionsState). An entry with broken markers, or an owned
+// path that is not a regular file, is reported and skipped without holding
+// up the rest.
 func (p *Provider) Enforce(files map[string][]byte, enabled func(kind, identity string) (bool, bool)) (settings.Changes, error) {
 	mods, err := p.modules()
 	if err != nil {
@@ -145,6 +165,10 @@ func (p *Provider) Enforce(files map[string][]byte, enabled func(kind, identity 
 			return v
 		}
 		return m.Default
+	}
+	st := install.InstructionsState{}
+	if p.state != nil {
+		st = p.state()
 	}
 	changed := map[string][]byte{}
 	c := settings.Changes{Write: changed}
@@ -157,7 +181,7 @@ func (p *Provider) Enforce(files map[string][]byte, enabled func(kind, identity 
 		}
 		wired = true
 		claudeWired = claudeWired || e.Target == "claude-code"
-		next, err := install.RenderManagedBlock(old, p.home, e.Target, on)
+		next, err := install.RenderManagedBlock(old, p.home, e.Target, on, st)
 		if err != nil {
 			problems = append(problems, fmt.Errorf("%s: %w — fix the orchestrator-managed markers by hand", e.Path, err))
 			continue
@@ -172,14 +196,17 @@ func (p *Provider) Enforce(files map[string][]byte, enabled func(kind, identity 
 		return c, errors.Join(problems...)
 	}
 	for _, m := range mods {
-		path := install.ModulePath(p.home, m.Slug)
-		if p.notRegular[path] {
-			problems = append(problems, fmt.Errorf("%s is not a regular file; orch owns it and will not write through it — remove it and orch restores it", path))
+		p.enforceOwned(install.OwnedFile{Path: install.ModulePath(p.home, m.Slug), Body: []byte(m.Body)}, files, st, changed, &problems)
+	}
+	for _, f := range install.PolicyFiles(p.home) {
+		// Reason: orch install alone repairs the policy files while
+		// integration is on, as before the switch, so the watcher never
+		// overwrites a hand edit of them; it only puts back what its
+		// disabled state replaced.
+		if !st.Disabled && string(files[f.Path]) != install.DisabledFileBody {
 			continue
 		}
-		if string(files[path]) != m.Body {
-			changed[path] = []byte(m.Body)
-		}
+		p.enforceOwned(f, files, st, changed, &problems)
 	}
 	// Reason: only Claude Code loads ~/.claude agents and skills; a home
 	// where install never wired it gets none.
@@ -191,6 +218,18 @@ func (p *Provider) Enforce(files map[string][]byte, enabled func(kind, identity 
 		problems = append(problems, more...)
 	}
 	return c, errors.Join(problems...)
+}
+
+// enforceOwned makes one owned file hold what st asks of it, unless it is
+// not a regular file, which is reported instead.
+func (p *Provider) enforceOwned(f install.OwnedFile, files map[string][]byte, st install.InstructionsState, changed map[string][]byte, problems *[]error) {
+	if p.notRegular[f.Path] {
+		*problems = append(*problems, fmt.Errorf("%s is not a regular file; orch owns it and will not write through it — remove it and orch restores it", f.Path))
+		return
+	}
+	if want := st.OwnedBody(f.Body); string(files[f.Path]) != string(want) {
+		changed[f.Path] = want
+	}
 }
 
 // Apply implements settings.Provider. The service writes an authoritative

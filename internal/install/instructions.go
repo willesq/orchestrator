@@ -37,7 +37,7 @@ func policyEdits(home string) []Edit {
 		body, _ := policyFiles.ReadFile(src)
 		name := path.Base(src)
 		edits = append(edits, Edit{Path: filepath.Join(policyDir(home), name), Compute: func([]byte) ([]byte, string, error) {
-			return body, "instructions: install on-demand policy " + name, nil
+			return loadInstructionsState().OwnedBody(body), "instructions: install on-demand policy " + name, nil
 		}, Reverse: func(cur []byte) (Undo, error) {
 			return undoOwnedFile(cur, "instructions: on-demand policy "+name, nil)
 		}})
@@ -76,7 +76,7 @@ func managedInstructions(old []byte, body string) ([]byte, error) {
 func instructionUnits(home, target string) []Unit {
 	shared := SharedPolicyPath(home)
 	canonical := Edit{Path: shared, Compute: func(old []byte) ([]byte, string, error) {
-		return []byte(memoryInstructions), "instructions: install version-controlled agent-instructions.md shipped with this CLI", nil
+		return loadInstructionsState().OwnedBody([]byte(memoryInstructions)), "instructions: install version-controlled agent-instructions.md shipped with this CLI", nil
 	}, Reverse: func(cur []byte) (Undo, error) {
 		return undoOwnedFile(cur, "instructions: shared policy", nil)
 	}}
@@ -94,7 +94,7 @@ func instructionUnits(home, target string) []Unit {
 		if err != nil {
 			return nil, "", fmt.Errorf("%w — refusing to write %s, so instruction modules turned off in orch stay off", err, entry)
 		}
-		next, err := RenderManagedBlock(old, home, target, ModuleOn(toggles))
+		next, err := RenderManagedBlock(old, home, target, ModuleOn(toggles), loadInstructionsState())
 		return next, "instructions: load shared policy and enabled modules from " + filepath.Dir(shared), err
 	}, Reverse: cutManagedInstructions}
 	return []Unit{

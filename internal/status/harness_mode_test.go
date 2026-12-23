@@ -42,7 +42,15 @@ func TestHarnessModeLine(t *testing.T) {
 		Harness:     func() []HarnessInfo { return nil },
 		HarnessMode: func() harnessmode.Mode { return harnessmode.Off },
 	})
-	if sec.Note != "" || len(sec.Lines) != 1 {
+	if sec.Note != "" || len(sec.Lines) != 1 || !strings.Contains(sec.Lines[0].Detail, "load nothing") {
 		t.Fatalf("section = %+v", sec)
+	}
+	sec = harnessSection(Deps{
+		Harness:               func() []HarnessInfo { return nil },
+		HarnessMode:           func() harnessmode.Mode { return harnessmode.RecordOnly },
+		HarnessRemovesImports: func() bool { return true },
+	})
+	if !strings.Contains(sec.Lines[0].Detail, "imports are out") {
+		t.Fatalf("remove not named: %+v", sec.Lines[0])
 	}
 }

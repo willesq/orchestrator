@@ -178,8 +178,15 @@ but hooks print nothing and orch's MCP tools return no memory or tasks
 The field is Sensitive and Live. orchd changes it only for the operator, confirmed, with the key
 on its own, and refuses `off` while a spaces policy is applied; a policy is applied only while
 it is `on` ([daemon.md](daemon.md#harness-integration-switch)). Clients set it through `SetConfig`:
-`orch harness on` and `orch harness off --confirm [--no-record]`. The field's help
+`orch harness on` and `orch harness off --confirm [--no-record] [--instructions ignore|remove]`. The field's help
 (`config.HarnessModeHelp`) is the confirmation text.
+
+`harness.disabled_instructions` (enum `ignore`, `remove`; default `ignore`; Sensitive, Live)
+says what disabled integration does to the instruction files: `ignore` keeps every import while
+orch's files load nothing, `remove` also empties orch's managed block
+([install.md](install.md#common)). It has no effect while the mode is `on`. The settings watcher
+applies a change within one poll; new sessions pick it up. A legacy `config.yaml` import sets
+neither key.
 
 Processes that cannot ask orchd read it with `harnessmode.Load`: orch-hook, the MCP servers,
 `orch harness` and `orch status`. `config.HarnessMode` reads the row read-only; no row is `on`.

@@ -78,3 +78,37 @@ func TestImportLegacyNeverSetsHarnessMode(t *testing.T) {
 		t.Fatalf("mode after import = %q, %v", mode, err)
 	}
 }
+
+// TestHarnessInstructions: ignore by default, a sensitive enum, and never
+// taken from a legacy config.yaml.
+func TestHarnessInstructions(t *testing.T) {
+	f, ok := FieldFor(KeyHarnessInstructions)
+	if !ok || f.Type != TypeEnum || !f.Sensitive || !f.Live || f.Section != SectionHarness {
+		t.Fatalf("field = %+v, %v", f, ok)
+	}
+	s, err := Unmarshal(Defaults())
+	if err != nil || s.Harness.DisabledInstructions != "ignore" {
+		t.Fatalf("Settings.Harness = %+v, %v", s.Harness, err)
+	}
+	t.Setenv("ORCH_DATA_DIR", filepath.Join(t.TempDir(), "data"))
+	t.Setenv("ORCH_CONFIG_DIR", filepath.Join(t.TempDir(), "config"))
+	if how, err := HarnessInstructions(); err != nil || how != "ignore" {
+		t.Fatalf("with no store: %q, %v", how, err)
+	}
+	conn, err := db.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	if err := ApplyStore(context.Background(), conn, map[string]any{KeyHarnessInstructions: "remove"}, true, "test"); err != nil {
+		t.Fatal(err)
+	}
+	if how, err := HarnessInstructions(); err != nil || how != "remove" {
+		t.Fatalf("after remove: %q, %v", how, err)
+	}
+	fresh := openStore(t)
+	rep, err := ImportLegacy(context.Background(), fresh, writeLegacy(t, "harness:\n  disabled_instructions: remove\n"))
+	if err != nil || len(rep.Invalid) != 1 || rep.Invalid[0] != KeyHarnessInstructions {
+		t.Fatalf("legacy import = %+v, %v", rep, err)
+	}
+}

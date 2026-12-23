@@ -114,3 +114,24 @@ func TestHarnessOffErrors(t *testing.T) {
 		t.Fatal("a refused change succeeded")
 	}
 }
+
+// TestHarnessOffInstructions: --instructions is stored before the mode, so
+// the instruction files go straight to the chosen state; a bad value
+// changes nothing.
+func TestHarnessOffInstructions(t *testing.T) {
+	c := &harnessClient{fakeClient: &fakeClient{}}
+	if _, err := run(factory(c, nil), "", "harness", "off", "--confirm", "--instructions", "shred"); err == nil || len(c.reqs) != 0 {
+		t.Fatalf("bad --instructions: %v, %d request(s)", err, len(c.reqs))
+	}
+	if _, err := run(factory(c, nil), "", "harness", "off", "--confirm", "--instructions", "remove"); err != nil {
+		t.Fatal(err)
+	}
+	if len(c.reqs) != 2 || c.reqs[0].GetValues()[config.KeyHarnessInstructions] != `"remove"` ||
+		c.reqs[1].GetValues()[config.KeyHarnessMode] != `"record_only"` || !c.reqs[0].GetConfirmSensitive() {
+		t.Fatalf("requests = %v", c.reqs)
+	}
+	c = &harnessClient{fakeClient: &fakeClient{}, setErr: errors.New("refused")}
+	if _, err := run(factory(c, nil), "", "harness", "off", "--confirm", "--instructions", "ignore"); err == nil {
+		t.Fatal("a refused instructions change succeeded")
+	}
+}

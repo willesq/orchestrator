@@ -11,6 +11,7 @@ import (
 
 	"github.com/willesq/orchestrator/internal/config"
 	"github.com/willesq/orchestrator/internal/harnessmode"
+	"github.com/willesq/orchestrator/internal/install"
 	orchdv1 "github.com/willesq/orchestrator/internal/rpc/orchdv1"
 )
 
@@ -187,5 +188,35 @@ func TestHarnessGates(t *testing.T) {
 	}
 	if err := (&server{}).refuseDispatchWhileHarnessOff(context.Background()); err != nil {
 		t.Fatalf("no config service = %v", err)
+	}
+}
+
+// TestStoredInstructionsState: the instructions provider in orchd reads the
+// switch from orchd's own store; a store it cannot read is on.
+func TestStoredInstructionsState(t *testing.T) {
+	c := configSvc(t)
+	state := storedInstructionsState(c.db)
+	if st := state(); st != (install.InstructionsState{}) {
+		t.Fatalf("default = %+v", st)
+	}
+	for _, step := range []struct {
+		values map[string]any
+		want   install.InstructionsState
+	}{
+		{map[string]any{config.KeyHarnessInstructions: "remove"}, install.InstructionsState{}},
+		{map[string]any{config.KeyHarnessMode: "record_only"}, install.InstructionsState{Disabled: true, RemoveImports: true}},
+		{map[string]any{config.KeyHarnessInstructions: "ignore"}, install.InstructionsState{Disabled: true}},
+		{map[string]any{config.KeyHarnessMode: "off"}, install.InstructionsState{Disabled: true}},
+	} {
+		if err := config.ApplyStore(context.Background(), c.db, step.values, true, "test"); err != nil {
+			t.Fatal(err)
+		}
+		if st := state(); st != step.want {
+			t.Fatalf("after %v: %+v, want %+v", step.values, st, step.want)
+		}
+	}
+	_ = c.db.Close()
+	if st := state(); st != (install.InstructionsState{}) {
+		t.Fatalf("unreadable store = %+v", st)
 	}
 }
