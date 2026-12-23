@@ -34,6 +34,13 @@ type Settings struct {
 	Routing      RoutingSettings      `mapstructure:"routing"`
 	Feeds        FeedsSettings        `mapstructure:"feeds"`
 	Spaces       SpacesSettings       `mapstructure:"spaces"`
+	Harness      HarnessSettings      `mapstructure:"harness"`
+}
+
+// HarnessSettings is the harness integration switch (harness.mode).
+type HarnessSettings struct {
+	// Mode is on, record_only or off (harnessmode.Mode).
+	Mode string `mapstructure:"mode"`
 }
 
 // FeedsSettings controls the chat feeds (SP-060).
@@ -426,6 +433,8 @@ func setDefaults(v *viper.Viper) {
 	// that applied a policy before the switch existed reads as on
 	// (SpacesEnabledIn), so its enforcement does not change on upgrade.
 	v.SetDefault(KeySpacesEnabled, false)
+	// Harness integration: on, as before the switch existed.
+	v.SetDefault(KeyHarnessMode, "on")
 	// Command log retention (spaces SP-015).
 	v.SetDefault("sessions.command_log.retention", "7d")
 	v.SetDefault("sessions.command_log.max_total_mb", 500)
@@ -523,6 +532,37 @@ func Get(v *viper.Viper, key string) any { return v.Get(key) }
 
 // List returns all resolved settings as a nested map.
 func List(v *viper.Viper) map[string]any { return v.AllSettings() }
+
+// HarnessMode reads the harness integration switch from orch.db, read-only,
+// for processes that cannot ask orchd (orch-hook, the MCP servers). With no
+// store or no row it is "on", the default.
+func HarnessMode() (string, error) {
+	if _, err := os.Stat(paths.DBFile()); errors.Is(err, os.ErrNotExist) {
+		return "on", nil
+	}
+	conn, err := db.OpenReader()
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = conn.Close() }()
+	return HarnessModeIn(context.Background(), conn)
+}
+
+// HarnessModeIn is the harness integration switch as q holds it, "on" with
+// no row.
+func HarnessModeIn(ctx context.Context, q querier) (string, error) {
+	f, _ := FieldFor(KeyHarnessMode)
+	raw, found, err := firstString(ctx, q, `SELECT value FROM config_values WHERE key = ?`, KeyHarnessMode)
+	if err != nil || !found {
+		return "on", err
+	}
+	v, err := ParseJSON(f, raw)
+	if err != nil {
+		return "", err
+	}
+	mode, _ := v.(string)
+	return mode, nil
+}
 
 // SpacesEnabled reads the memory spaces switch from orch.db, read-only, for
 // processes that cannot ask orchd (orch-hook, install, the CLI). With no

@@ -16,6 +16,7 @@ import (
 	"github.com/willesq/orchestrator/internal/check"
 	"github.com/willesq/orchestrator/internal/config"
 	"github.com/willesq/orchestrator/internal/db"
+	"github.com/willesq/orchestrator/internal/harnessmode"
 	"github.com/willesq/orchestrator/internal/install"
 	"github.com/willesq/orchestrator/internal/paths"
 	"github.com/willesq/orchestrator/internal/qdrant"
@@ -90,6 +91,7 @@ func statusDeps(cf clientFactory, s config.Settings) status.Deps {
 		SafetyNet:              safetyNetLines,
 		RepositoryInstructions: repositoryInstructions,
 		InstructionLoad:        instructionLoad,
+		HarnessMode:            harnessmode.Load,
 		SpaceLogins: func(ctx context.Context) ([]*orchdv1.SpaceLogin, error) {
 			client, cleanup, err := cf()
 			if err != nil {

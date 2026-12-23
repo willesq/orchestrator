@@ -14,6 +14,7 @@ import (
 	"io"
 
 	"github.com/willesq/orchestrator/internal/config"
+	"github.com/willesq/orchestrator/internal/harnessmode"
 	"github.com/willesq/orchestrator/internal/orchdclient"
 	orchdv1 "github.com/willesq/orchestrator/internal/rpc/orchdv1"
 )
@@ -66,6 +67,11 @@ func run(args []string, in io.Reader, out io.Writer, cf clientFactory) (err erro
 	if len(args) == 0 {
 		return nil
 	}
+	mode := harnessMode()
+	if mode == harnessmode.Off {
+		drain(in)
+		return nil
+	}
 	// Reason: pre-tool-use reads before every tool call, so a huge payload
 	// (a Write of a large file) is not held whole; cut short, it no longer
 	// parses and the handlers run without its fields.
@@ -81,6 +87,9 @@ func run(args []string, in io.Reader, out io.Writer, cf clientFactory) (err erro
 	var p Payload
 	if len(data) > 0 {
 		_ = json.Unmarshal(data, &p)
+	}
+	if mode == harnessmode.RecordOnly {
+		return dispatchRecordOnly(args[0], p, cf)
 	}
 	return dispatch(args[0], p, out, cf)
 }

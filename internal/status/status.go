@@ -23,6 +23,7 @@ import (
 	"github.com/willesq/orchestrator/internal/check"
 	"github.com/willesq/orchestrator/internal/config"
 	"github.com/willesq/orchestrator/internal/docs"
+	"github.com/willesq/orchestrator/internal/harnessmode"
 	"github.com/willesq/orchestrator/internal/paths"
 	"github.com/willesq/orchestrator/internal/prs"
 	orchdv1 "github.com/willesq/orchestrator/internal/rpc/orchdv1"
@@ -132,6 +133,8 @@ type Deps struct {
 	// SpaceLogins fetches each space's gh login and Claude Code
 	// configuration from orchd (operator only); nil leaves them out.
 	SpaceLogins func(ctx context.Context) ([]*orchdv1.SpaceLogin, error)
+	// HarnessMode reads the harness integration switch; nil leaves it out.
+	HarnessMode func() harnessmode.Mode
 }
 
 // Collect assembles the report in a fixed section order.
@@ -280,12 +283,17 @@ func buildLine(running string) Line {
 // entries still point at the current binaries.
 func harnessSection(d Deps) Section {
 	sec := Section{Title: "harness wiring"}
+	if d.HarnessMode != nil {
+		if l, ok := harnessModeLine(d.HarnessMode()); ok {
+			sec.Lines = append(sec.Lines, l)
+		}
+	}
 	infos := d.Harness()
 	var safety []Line
 	if d.SafetyNet != nil {
 		safety = d.SafetyNet()
 	}
-	if len(infos) == 0 && len(safety) == 0 {
+	if len(infos) == 0 && len(safety) == 0 && len(sec.Lines) == 0 {
 		sec.Note = "not inspected"
 		return sec
 	}

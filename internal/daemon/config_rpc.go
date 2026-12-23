@@ -37,10 +37,15 @@ type configService struct {
 	// spaces applies the memory spaces switch; nil while orchd serves only
 	// settings, which then cannot switch spaces.
 	spaces *spacesSwitch
+	// policyKept reports whether a spaces policy is applied or kept; nil
+	// for none. harness.mode cannot be off while it is.
+	policyKept func() bool
+	// dataDir holds the harness mode file; empty writes none (tests).
+	dataDir string
 }
 
 func newConfigService(db *sql.DB, start map[string]string) *configService {
-	return &configService{db: db, start: start, legacyFile: paths.LegacyConfigFile()}
+	return &configService{db: db, start: start, legacyFile: paths.LegacyConfigFile(), dataDir: paths.DataDir()}
 }
 
 // Reason: config sets what tasks may run and how many, so a task must not
@@ -86,6 +91,9 @@ func (c *configService) set(ctx context.Context, req *orchdv1.SetConfigRequest) 
 	}
 	if _, ok := values[config.KeySpacesEnabled]; ok {
 		return c.setSpacesSwitch(ctx, values, req.GetConfirmSensitive())
+	}
+	if _, ok := values[config.KeyHarnessMode]; ok {
+		return c.setHarnessMode(ctx, values, req.GetConfirmSensitive())
 	}
 	if err := config.ApplyStore(ctx, c.db, values, req.GetConfirmSensitive(), "app"); err != nil {
 		code := codes.InvalidArgument

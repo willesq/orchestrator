@@ -82,6 +82,16 @@ func (s *server) ApplySpaces(ctx context.Context, req *orchdv1.ApplySpacesReques
 	if req.GetReviewedRevision() <= 0 {
 		return nil, grpcstatus.Error(codes.InvalidArgument, "name the spaces revision you reviewed")
 	}
+	// Reason: held across the apply, so harness.mode cannot be disabled
+	// between the check and the policy taking effect (setHarnessMode
+	// holds it too).
+	if c := s.config; c != nil {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if err := c.refuseApplyWhileHarnessDisabled(ctx); err != nil {
+			return nil, err
+		}
+	}
 	r, err := s.spaces.Apply(ctx, req.GetReviewedRevision(), callerLabel(ctx), req.GetAcceptAgentDraft(), req.GetConfirmGithubOrgs())
 	var problems spaces.Problems
 	switch {

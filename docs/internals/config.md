@@ -167,6 +167,23 @@ it enforces.
 Processes that cannot ask orchd read the switch with `config.SpacesEnabled`, read-only: orch-hook
 (only when the guard snapshot cannot be read), install and the CLI.
 
+## Harness integration switch
+
+`harness.mode` (enum `on`, `record_only`, `off`; default `on`; section "Harness integration")
+decides whether agent sessions get anything back from orch. Disabled, every harness stays wired,
+but hooks print nothing and orch's MCP tools return no memory or tasks
+([hooks.md](hooks.md#harness-integration)). `record_only` still records sessions into memory;
+`off` records nothing and refuses new tasks.
+
+The field is Sensitive and Live. orchd changes it only for the operator, confirmed, with the key
+on its own, and refuses `off` while a spaces policy is applied; a policy is applied only while
+it is `on` ([daemon.md](daemon.md#harness-integration-switch)). Clients set it through `SetConfig`:
+`orch harness on` and `orch harness off --confirm [--no-record]`. The field's help
+(`config.HarnessModeHelp`) is the confirmation text.
+
+Processes that cannot ask orchd read it with `harnessmode.Load`: orch-hook, the MCP servers,
+`orch harness` and `orch status`. `config.HarnessMode` reads the row read-only; no row is `on`.
+
 ## Spaces policy
 
 The spaces policy ([the spaces plan](../spaces/spaces-features.json), D-25) is not a setting in

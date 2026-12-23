@@ -5,7 +5,8 @@ Packages: `queue`, `workflows`, `agentrun`, `models`, `routing`, `evidence`, `pr
 ## Lifecycle
 
 1. **Dispatch** (`orch dispatch`, `queue_dispatch`, RPC `Dispatch`): validate (agent
-   `^[a-z0-9][a-z0-9_-]{0,63}$`, body ≤ 64 KiB, absolute cwd), resolve the route, refuse past
+   `^[a-z0-9][a-z0-9_-]{0,63}$`, body ≤ 64 KiB, absolute cwd), refuse while
+   [harness integration](daemon.md#harness-integration-switch) is `off`, resolve the route, refuse past
    `queue.max_active` pending + running, redact the body, record git HEADs of the task's
    repository, insert the ledger row (`tasks`, status `pending`), then create the durable workflow.
 2. **Workflow** (go-workflows on SQLite `workflows.db`): `AgentTask` runs `StartActivity` (status

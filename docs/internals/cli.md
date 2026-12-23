@@ -41,6 +41,7 @@ marked *operator-only* refuse when `ORCH_TASK_ID` is set (inside a queued task).
 | `qdrant status\|cutover\|migrate <new-storage-dir>` | vector store engine |
 | `github scopes [--refresh] [--json]`, `github enable <owner> [--all-items\|--everything-in <repos>] [--include\|--exclude <repos>]`, `github disable <owner>`, `github teams [--refresh]`, `github repos <owner>` | choose which GitHub accounts and orgs orch monitors (enable/disable *operator-only*) |
 | `spaces on`, `spaces off --confirm` | the [spaces switch](daemon.md#spaces-switch), `spaces.enabled` through `SetConfig` (*operator-only*, refused inside harness sessions too; while a policy is applied only Orch.app may). `off` needs `--confirm`, because it makes quarantined content readable again. While spaces are off, `orch run` and `guard git-hook --install` are refused, and installed git hooks let everything through |
+| `harness`, `harness on`, `harness off --confirm [--no-record]` | the [harness integration switch](daemon.md#harness-integration-switch). With no subcommand, prints the mode, read locally without orchd. `on` and `off` set `harness.mode` through `SetConfig` (*operator-only*, refused inside harness sessions too; while a policy is applied only Orch.app may). `off` is `record_only` unless `--no-record`, and first lists the running and waiting tasks it would interrupt (`ListTasks`); `--no-record` is refused while a spaces policy is applied |
 | `spaces draft\|diff [--full]\|apply --revision N [--accept-agent-draft] [--confirm-github-org]` | the spaces policy: save a draft, review it, enforce it (diff and apply *operator-only*, refused inside harness sessions too; [config.md](config.md#spaces-policy)) |
 | `spaces list` | the applied spaces as the Spaces pane's Overview lists them: the policy's revision, any draft and drift, then each space's kind, GitHub orgs, roots, web prefixes, chat tenants, the spaces it reads, its terms file (never a term) and its gh login and Claude Code configuration, then where sessions under a public root write (`ListSpaces`, *operator-only*, refused inside harness sessions too; under a policy Orch.app or an unlocked terminal) |
 | `spaces scan <folder>... [--offline] [--depth N]` | what the Spaces pane's setup scans: each git checkout under the folders with its GitHub owner, visibility and where the applied policy places it, each gh login's orgs, unreadable folders, and whether a limit stopped the walk. Relative folders are made absolute; reads only (`ScanSpaces`, *operator-only*) |
@@ -83,6 +84,13 @@ The CLI can draft and read; under a policy, what weakens protection stays Orch.a
 | `queue` | `queue_dispatch` | body, agent (`dev`), cwd, task_kind, model; refused inside a task |
 | `queue` | `queue_list`, `queue_read` | status, agent, limit (20); id |
 | `queue` | `model_recommend` | task_kind |
+
+While harness integration is disabled ([harness switch](daemon.md#harness-integration-switch)),
+both servers still offer every tool, so no harness configuration changes. The read tools
+(`rag_search`, `rag_list_sources`, `queue_list`, `queue_read`, `model_recommend`) and
+`rag_delete_source` return a one-line notice instead of running. `rag_ingest_text` and
+`queue_dispatch` still run in `record_only`; in `off` they return a notice that nothing was
+stored or dispatched.
 
 Numeric arguments are clamped (negative → default, above 10000 → 10000); orchd still rejects a
 search `top_k` above 100. Results are plain text;

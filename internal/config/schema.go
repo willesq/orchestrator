@@ -17,6 +17,9 @@ const (
 	// KeySpacesEnabled is the memory spaces master switch. Only the operator
 	// changes it, alone and confirmed; orchd applies it at once.
 	KeySpacesEnabled = "spaces.enabled"
+	// KeyHarnessMode is the harness integration switch: on, record_only or
+	// off. Only the operator changes it, alone and confirmed.
+	KeyHarnessMode = "harness.mode"
 )
 
 // FieldType says how a setting's value is shaped, validated and edited.
@@ -83,6 +86,7 @@ const (
 	SectionEmbedding = "Embedding"
 	SectionStore     = "Vector store"
 	SectionSpaces    = "Spaces"
+	SectionHarness   = "Harness integration"
 )
 
 // Fields lists every setting in config.yaml.
@@ -206,6 +210,10 @@ func buildFields() []Field {
 		{Key: KeySpacesEnabled, Section: SectionSpaces, Label: "Memory spaces", Type: TypeBool, Sensitive: true, Live: true,
 			KeepDefault: true, Help: SpacesSwitchHelp},
 
+		// Harness integration.
+		{Key: KeyHarnessMode, Section: SectionHarness, Label: "Harness integration", Type: TypeEnum, Sensitive: true, Live: true,
+			Options: []string{"on", "record_only", "off"}, Help: HarnessModeHelp},
+
 		// Command log retention.
 		{Key: "sessions.command_log.retention", Section: SectionLog, Label: "Keep ended sessions", Type: TypeEnum, Sensitive: true,
 			Options: []string{"3d", "7d", "30d"},
@@ -254,6 +262,12 @@ func buildFields() []Field {
 		ranged(Field{Key: "rag.qdrant.grpc_port", Section: SectionStore, Label: "gRPC port", Type: TypeInt, Sensitive: true}, 1, 65535),
 	}
 }
+
+// HarnessModeHelp explains the harness integration switch wherever it is
+// offered.
+const HarnessModeHelp = "Whether agent sessions get anything back from orch. Disabled, every harness stays wired, but hooks return " +
+	"nothing and orch's MCP tools return no memory or tasks: record_only still records sessions into memory, off records nothing " +
+	"and refuses new tasks. Off cannot be chosen while a spaces policy is applied, and a policy is applied only while it is on."
 
 // SpacesSwitchHelp says what the spaces switch does, for every client's
 // confirmation. Reason: turning spaces off makes quarantined content

@@ -61,6 +61,7 @@ func NewRootCmd(cf clientFactory) *cobra.Command {
 		newRepoCmd(),
 		newSettingsCmd(cf),
 		newSpacesCmd(cf),
+		newHarnessCmd(cf),
 		newQuarantineCmd(cf, nil),
 		newGuardCmd(),
 		newSessionsCmd(cf),

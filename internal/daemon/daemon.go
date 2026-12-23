@@ -603,6 +603,9 @@ func (s *server) Dispatch(ctx context.Context, req *orchdv1.DispatchRequest) (*o
 	if cwd := req.GetCwd(); cwd != "" && !filepath.IsAbs(cwd) {
 		return nil, grpcstatus.Errorf(codes.InvalidArgument, "cwd %q must be absolute", cwd)
 	}
+	if err := s.refuseDispatchWhileHarnessOff(ctx); err != nil {
+		return nil, err
+	}
 	rt, routePB, err := s.route(ctx, req)
 	if err != nil {
 		return nil, err
@@ -744,6 +747,8 @@ func Run(ctx context.Context) error {
 		return err
 	}
 	ghp.spaces = sp
+	cfg.policyKept = policyApplied(sp)
+	cfg.syncHarnessMode(ctx)
 	// Reason: set before any reader starts, so off (the default) nothing
 	// is enforced from the first call, as before spaces.
 	spacesOn := spacesSwitchAtStart(ctx, store)
