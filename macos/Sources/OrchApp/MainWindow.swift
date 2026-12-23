@@ -67,6 +67,7 @@ struct MainWindow: View {
     /// Whether the window is too narrow for the sidebar and a pane, so it
     /// shows the companion column instead.
     @State private var compact = false
+    @Environment(HarnessIntegrationModel.self) private var harness
 
     private var pane: Pane {
         get { navigator.pane }
@@ -86,6 +87,18 @@ struct MainWindow: View {
     private var panes: [Pane] { spacesOff ? Pane.allCases.filter { $0 != .spaces } : Pane.allCases }
 
     var body: some View {
+        VStack(spacing: 0) {
+            // Across the top of every pane, so a disabled harness is never
+            // missed.
+            HarnessDisabledBanner(model: harness)
+            content
+        }
+        .sheet(isPresented: Binding(get: { harness.draft != nil }, set: { if !$0 { harness.cancelDisable() } })) {
+            HarnessDisableSheet(model: harness)
+        }
+    }
+
+    private var content: some View {
         Group {
             if shareSafe != nil && compact {
                 SpacesView(model: spaces, enforcement: enforcement, navigator: navigator, activity: spacesActivity,

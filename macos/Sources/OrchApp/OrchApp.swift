@@ -18,6 +18,7 @@ struct OrchApp: App {
                     delegate.showMainWindow()
                 }
             )
+            .environment(delegate.model.harness)
         } label: {
             TrayLabel(monitor: delegate.model.monitor, prMonitor: delegate.model.prMonitor)
         }
@@ -118,6 +119,8 @@ final class AppModel {
     /// at all in a copy that hands off to one already running.
     func start() {
         monitor.start()
+        // The disabled banner must show without the user opening anything.
+        harness.start()
         // Notifications name every space's PRs, so none is posted while the
         // Spaces pane's screen-share-safe mode is on.
         prMonitor.onNewlyNeedingYou = { [notifier, spaces] prs in

@@ -15,6 +15,7 @@ struct TrayMenu: View {
     var openSpaces: () -> Void = {}
 
     @State private var busy = false
+    @Environment(HarnessIntegrationModel.self) private var harness
 
     /// Whether memory spaces are switched off: no enforcement banner or
     /// switches then, as before spaces.
@@ -25,6 +26,7 @@ struct TrayMenu: View {
         VStack(alignment: .leading, spacing: 10) {
             header
             Divider()
+            HarnessDisabledBanner(model: harness, compact: true)
             if !spacesOff {
                 EnforcementBanner(model: enforcement, show: nil)
             }

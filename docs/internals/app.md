@@ -9,7 +9,7 @@ lives in [`macos/`](../../macos/), a Swift package.
 
 | Target | Contents |
 |---|---|
-| `OrchKit` | Everything testable: the generated orchd client (`Generated/`), the Dashboard timeline (`Activity`), the connection (`DaemonClient`), health classification (`Health`), polling (`DaemonMonitor`, `PRMonitor`), PRs, attention and the tray icon (`PullRequest`), memory search, sources and browsing (`Memory`, `MemoryModels`, `MemoryBrowse`, `MemoryBrowseModels`, the typed-filter parser `MemoryFilters`, a hit's details `SearchHitDetail`, `DaemonClient+Memory`), tasks and dispatch (`Tasks`, `TaskModels`), GitHub scopes and activity (`GitHub`, `GitHubModel`), the PRs board lanes (`PRBoard`), handing PRs to agents (`PRHandoff`, `PRHandoffModel`), system metrics, logs and the status report (`System`, `SystemModel`), docs and registered sources (`Catalog`, `CatalogModels`), orch's settings (`Config`), the docs opt-in (`DocsOwners`), the safety net (`SafetyNet`), the enforcement switches, the directory validator and the spaces' logins (`Spaces`, `SpacesModel`, `SpaceLogins`), the Spaces pane's Overview and badge (`SpacesOverview`, `SpacesOverviewModel`), its advanced editors (`SpacesEditor`, `SpacesEditorModel`, `SpacesPolicyEdit`, `SpacesAccess`, `SpacesRootsTree`, `SpacesRules`, `SpacesCoverage`), command palette matching (`CommandPalette`) and its Spaces entries (`SpacesPalette`), direct-message search (`DirectMessages`), the operator unlocks (`Unlocks`), the outbound rules (`OutboundRules`), the per-feature model store (`FeatureStore`), companion window geometry (`CompanionLayout`), fitting panes to the window (`AdaptiveLayout`), markdown rendering (`MarkdownRenderer`), the login item (`LoginItem`), daemon control (`DaemonControl`), and socket path resolution (`OrchPaths`) |
+| `OrchKit` | Everything testable: the generated orchd client (`Generated/`), the Dashboard timeline (`Activity`), the connection (`DaemonClient`), health classification (`Health`), polling (`DaemonMonitor`, `PRMonitor`), PRs, attention and the tray icon (`PullRequest`), memory search, sources and browsing (`Memory`, `MemoryModels`, `MemoryBrowse`, `MemoryBrowseModels`, the typed-filter parser `MemoryFilters`, a hit's details `SearchHitDetail`, `DaemonClient+Memory`), tasks and dispatch (`Tasks`, `TaskModels`), GitHub scopes and activity (`GitHub`, `GitHubModel`), the PRs board lanes (`PRBoard`), handing PRs to agents (`PRHandoff`, `PRHandoffModel`), system metrics, logs and the status report (`System`, `SystemModel`), docs and registered sources (`Catalog`, `CatalogModels`), orch's settings (`Config`), the docs opt-in (`DocsOwners`), the safety net (`SafetyNet`), the harness integration switch (`HarnessIntegration`), the enforcement switches, the directory validator and the spaces' logins (`Spaces`, `SpacesModel`, `SpaceLogins`), the Spaces pane's Overview and badge (`SpacesOverview`, `SpacesOverviewModel`), its advanced editors (`SpacesEditor`, `SpacesEditorModel`, `SpacesPolicyEdit`, `SpacesAccess`, `SpacesRootsTree`, `SpacesRules`, `SpacesCoverage`), command palette matching (`CommandPalette`) and its Spaces entries (`SpacesPalette`), direct-message search (`DirectMessages`), the operator unlocks (`Unlocks`), the outbound rules (`OutboundRules`), the per-feature model store (`FeatureStore`), companion window geometry (`CompanionLayout`), fitting panes to the window (`AdaptiveLayout`), markdown rendering (`MarkdownRenderer`), the login item (`LoginItem`), daemon control (`DaemonControl`), and socket path resolution (`OrchPaths`) |
 | `OrchApp` | The SwiftUI `MenuBarExtra`, the main window (`MainWindow`, `DashboardView`, `ActivityTimeline`, `SystemView`, `LogsView`, `MemoryView` (with `MemorySearchPane`, `MemoryBrowsePane`, `MemoryFilterBar`, `MemoryHitViews`, `MemoryFeature`), `DocsView`, `SourcesView`, `TasksView`, `GitHubView`, `PRsView`, `PRBoardView`, `PRHandoffCard`, `SettingsView`, `DocsOwnersSection`, `GitHubScopesView`, `ClaudeView`, `SafetyNetView`, `SpacesSection`, `SpacesView`, `SpacesEditorView`, `DirectMessageSearchView`), the connection (`AppClient`, `UnreachableDaemon`), the ⌘K command palette (`CommandPaletteView`, `PalettePanel`), the companion column (`CompanionView`, `WindowControl`), panes that fit any width (`AdaptiveSplit`, `FlowLayout`), and notifications (`Notifier`) |
 | `OrchKitTests` | Swift Testing suites, including a round trip against a fake orchd on a temporary socket |
 | `OrchAppSnapshots` | Renders app views to PNGs in light and dark from sample data, with no orchd; runs only when `ORCH_SNAPSHOT_DIR` is set (see [Snapshots](#snapshots)) |
@@ -462,6 +462,32 @@ types); setup applies only its own draft, so it never sets `accept_agent_draft` 
   step, the click count, Apply's order and refusals, logins) and `SpacesSetupClientTests` (the
   RPCs over a fake orchd). `SpacesSetupSnapshots` renders each step and the empty pane in light
   and dark.
+
+## Harness integration
+
+The app shows and changes the [harness integration switch](daemon.md#harness-integration-switch)
+(`harness.mode`, with `harness.disabled_instructions`); orchd decides, the app reads and asks.
+`HarnessIntegrationModel` (OrchKit, wired as an SP-081 feature in
+`HarnessIntegrationFeature.swift`) reads both settings with `GetConfig` at launch and every 10 s,
+so a change made with `orch harness` shows without opening anything. An orchd that predates the
+switch reports no field, and the app shows nothing.
+
+- **Banner:** while integration is disabled, a full-width banner sits across the top of the main
+  window, above every pane (orange for record-only, red for fully off). It says what sessions get
+  and what happened to the instruction files, with **Turn Back On** and a button to switch to the
+  other disabled mode (**Stop Recording…** / **Keep Recording…**, which opens the sheet). The menu
+  bar panel shows a compact form with **Turn Back On** at its top.
+- **Switch:** the Claude tab starts with a row showing the mode, with **Disable…** or **Turn On**.
+- **Disable sheet:** picks the mode (keep recording, recommended, or fully disabled, with what
+  fully off stops) and what happens to the instruction files (keep imports and load nothing, or
+  remove orch's imports), and says the security and credential modules stop loading too. Before it
+  opens, the app lists running and waiting tasks (`ListTasks`, `in_progress` and `pending`); when
+  there are any, it warns that disabling interrupts their work, says what the chosen mode does to
+  them, lists them, and the button reads **Disable Anyway**. Confirming writes
+  `harness.disabled_instructions` first (only when it changes), then `harness.mode`, both confirmed;
+  orchd's refusal (for example, fully off while a spaces policy is applied) stays in the sheet.
+- **Settings:** the "Harness integration" config section is not listed in any pane, so the switch
+  is never changed from a generic picker without the sheet's warnings.
 
 ## Launching
 
@@ -1070,7 +1096,9 @@ rebuild.
 - **Tests:** `make app-test` runs the tests, and `make app-cover` applies the 80%-per-file gate
   to `OrchKit` (generated code excluded).
 - <a id="snapshots"></a>**Snapshots:** `ORCH_SNAPSHOT_DIR=<folder> swift test --package-path macos
-  --filter OrchAppSnapshots` renders the Spaces section, the "enforcement off" banner, the menu
+  --filter OrchAppSnapshots` renders the Spaces section, the "enforcement off" banner, the harness
+  integration banner (window and menu bar, both disabled modes), its disable sheet and Claude tab
+  row, the menu
   bar panel's switches, the Spaces pane (at 790 pt and the 320 pt companion width, in
   screen-share-safe mode, and with its Relabel now control before, during and after a run), its
   Activity and Review pages, each step of its setup wizard, and the Memory pane's filter bar

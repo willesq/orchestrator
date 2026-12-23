@@ -63,6 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 window: model.windowControl
             ).environment(model.relabel).environment(model.spacesEditor).environment(model.directMessages)
                 .environment(model.memoryBrowse).environment(model.memoryCollections).environment(model.sourceDocument)
+                .environment(model.harness)
             let hosting = NSHostingController(rootView: root)
             // The window keeps the size the user gives it. By default the
             // hosting controller resizes the window to each pane's ideal size,
