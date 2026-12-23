@@ -4,7 +4,7 @@
   "passes": false,
   "verified_sha": null,
   "verified_at": null,
-  "blocked_reason": "Deferred by the user on 2026-11-15 (D-75) until OpenAPPA has a stable wire format.",
+  "blocked_reason": "Deferred by the user on 2026-11-15 (D-75) and on 2026-12-23 kept deferred until the user raises it again (D-83).",
   "attempts": 0,
   "branch": null,
   "pr": null,
