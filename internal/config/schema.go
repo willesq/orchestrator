@@ -20,6 +20,10 @@ const (
 	// KeyHarnessMode is the harness integration switch: on, record_only or
 	// off. Only the operator changes it, alone and confirmed.
 	KeyHarnessMode = "harness.mode"
+	// KeyHarnessInstructions is what disabled harness integration does to
+	// the instruction files: ignore (orch's files load nothing) or remove
+	// (the managed block's imports are taken out too).
+	KeyHarnessInstructions = "harness.disabled_instructions"
 )
 
 // FieldType says how a setting's value is shaped, validated and edited.
@@ -213,6 +217,11 @@ func buildFields() []Field {
 		// Harness integration.
 		{Key: KeyHarnessMode, Section: SectionHarness, Label: "Harness integration", Type: TypeEnum, Sensitive: true, Live: true,
 			Options: []string{"on", "record_only", "off"}, Help: HarnessModeHelp},
+		{Key: KeyHarnessInstructions, Section: SectionHarness, Label: "Instructions while disabled", Type: TypeEnum, Sensitive: true, Live: true,
+			Options: []string{"ignore", "remove"},
+			Help: "While harness integration is disabled, ignore keeps every import in CLAUDE.md, GEMINI.md and Codex's AGENTS.md " +
+				"but orch's instruction files load nothing; remove also takes the imports out of orch's managed block. " +
+				"Both are undone when it is turned back on. New sessions pick the change up."},
 
 		// Command log retention.
 		{Key: "sessions.command_log.retention", Section: SectionLog, Label: "Keep ended sessions", Type: TypeEnum, Sensitive: true,
@@ -266,7 +275,7 @@ func buildFields() []Field {
 // HarnessModeHelp explains the harness integration switch wherever it is
 // offered.
 const HarnessModeHelp = "Whether agent sessions get anything back from orch. Disabled, every harness stays wired, but hooks return " +
-	"nothing and orch's MCP tools return no memory or tasks: record_only still records sessions into memory, off records nothing " +
+	"nothing, orch's instruction files load nothing and orch's MCP tools return no memory or tasks: record_only still records sessions into memory, off records nothing " +
 	"and refuses new tasks. Off cannot be chosen while a spaces policy is applied, and a policy is applied only while it is on."
 
 // SpacesSwitchHelp says what the spaces switch does, for every client's

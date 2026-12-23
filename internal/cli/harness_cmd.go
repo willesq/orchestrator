@@ -60,11 +60,18 @@ runs; while a spaces policy is applied, only Orch.app may change it.`,
 
 func newHarnessOffCmd(cf clientFactory) *cobra.Command {
 	var noRecord, confirm bool
+	var instructions string
 	cmd := &cobra.Command{
-		Use:   "off --confirm [--no-record]",
+		Use:   "off --confirm [--no-record] [--instructions ignore|remove]",
 		Short: "Disable harness integration: sessions get nothing back from orch (operator only)",
 		Long: `Disables harness integration. Every harness stays wired, but hooks print
-nothing and orch's MCP tools return no memory or tasks.
+nothing, orch's instruction files load nothing and orch's MCP tools return no
+memory or tasks.
+
+--instructions ignore (the stored choice when not given; ignore by default)
+keeps every import in CLAUDE.md, GEMINI.md and Codex's AGENTS.md while orch's
+files load nothing; remove also takes the imports out of orch's managed block.
+Turning integration back on restores both. New sessions pick it up.
 
 By default sessions are still recorded into memory (record-only). With
 --no-record nothing is recorded either: no session records or summaries, no
@@ -82,6 +89,9 @@ runs; while a spaces policy is applied, only Orch.app may change it.`,
 			if noRecord {
 				mode = harnessmode.Off
 			}
+			if instructions != "" && instructions != "ignore" && instructions != "remove" {
+				return fmt.Errorf("--instructions is ignore or remove, not %q", instructions)
+			}
 			out := c.OutOrStdout()
 			return withClient(cf, func(ctx context.Context, client orchdv1.OrchdClient) error {
 				tasks, err := headlessTasks(ctx, client)
@@ -92,6 +102,15 @@ runs; while a spaces policy is applied, only Orch.app may change it.`,
 				if !confirm {
 					return errors.New("disabling harness integration changes what every session gets from orch; add --confirm to proceed")
 				}
+				// Reason: set first, so the instruction files go straight to
+				// the chosen state rather than through the old one.
+				if instructions != "" {
+					if _, err := client.SetConfig(ctx, &orchdv1.SetConfigRequest{
+						Values: map[string]string{config.KeyHarnessInstructions: strconv.Quote(instructions)}, ConfirmSensitive: true,
+					}); err != nil {
+						return err
+					}
+				}
 				if err := setHarnessMode(ctx, client, mode); err != nil {
 					return err
 				}
@@ -100,6 +119,7 @@ runs; while a spaces policy is applied, only Orch.app may change it.`,
 			})
 		},
 	}
+	cmd.Flags().StringVar(&instructions, "instructions", "", "ignore (orch's instruction files load nothing) or remove (also take the imports out of orch's managed block)")
 	cmd.Flags().BoolVar(&noRecord, "no-record", false, "record nothing either (fully off); refused while a spaces policy is applied")
 	cmd.Flags().BoolVar(&confirm, "confirm", false, "confirm disabling harness integration")
 	return cmd

@@ -11,6 +11,8 @@ import (
 	"google.golang.org/grpc/codes"
 	grpcstatus "google.golang.org/grpc/status"
 
+	"github.com/willesq/orchestrator/internal/config"
+	"github.com/willesq/orchestrator/internal/harnessmode"
 	"github.com/willesq/orchestrator/internal/install"
 	"github.com/willesq/orchestrator/internal/paths"
 	"github.com/willesq/orchestrator/internal/rpc/orchdv1"
@@ -39,12 +41,31 @@ func settingsFor(store *sql.DB) *settings.Service {
 		return nil
 	}
 	reg, err := settings.NewRegistry(claudecode.New(home), safetynetrules.New(safetynet.Locate(home)),
-		instructions.New(home))
+		instructions.New(home).WithState(storedInstructionsState(store)))
 	if err != nil {
 		return nil
 	}
 	return settings.NewService(settings.NewStore(store), reg,
 		install.BackupFunc(filepath.Join(paths.DataDir(), "backups")))
+}
+
+// storedInstructionsState reads what harness integration asks of the
+// instruction files from orchd's store, on every poll. A store it cannot
+// read is on, so instructions keep loading.
+func storedInstructionsState(store *sql.DB) func() install.InstructionsState {
+	return func() install.InstructionsState {
+		ctx := context.Background()
+		raw, err := config.HarnessModeIn(ctx, store)
+		mode, ok := harnessmode.Parse(raw)
+		if err != nil || !ok {
+			return install.InstructionsState{}
+		}
+		how, err := config.HarnessInstructionsIn(ctx, store)
+		if err != nil {
+			how = ""
+		}
+		return install.StateOf(mode, how)
+	}
 }
 
 // settingsUnit imports changes made to the managed files outside orch, so

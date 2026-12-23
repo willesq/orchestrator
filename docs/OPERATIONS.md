@@ -57,11 +57,14 @@ To stop orch answering agent sessions without unwiring anything:
 orch harness                         # show the mode
 orch harness off --confirm           # record-only: sessions get nothing back, still recorded
 orch harness off --confirm --no-record   # fully off: nothing returned, nothing recorded
+orch harness off --confirm --instructions remove   # also take orch's imports out of CLAUDE.md etc.
 orch harness on
 ```
 
-Disabled, hooks print nothing and orch's MCP tools return no memory or tasks; the hooks, MCP
-servers and plugins stay installed. Fully off also stops session records and summaries, session
+Disabled, hooks print nothing, orch's instruction files load nothing (every import stays, or
+with `--instructions remove` orch's managed block is emptied) and orch's MCP tools return no
+memory or tasks; the hooks, MCP servers and plugins stay installed. Instruction changes reach
+new sessions; turning integration back on restores everything. Fully off also stops session records and summaries, session
 pins and the command log, and refuses new tasks; it cannot be chosen while a spaces policy is
 applied, and a spaces policy can only be applied while integration is on. `orch harness off` first lists running and waiting tasks it would interrupt.
 `orch status` shows the mode under harness wiring.

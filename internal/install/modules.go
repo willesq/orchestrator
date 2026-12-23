@@ -151,7 +151,7 @@ func moduleEdits(home string) []Edit {
 	for _, m := range mods {
 		body := []byte(m.Body)
 		edits = append(edits, Edit{Path: ModulePath(home, m.Slug), Compute: func([]byte) ([]byte, string, error) {
-			return body, "instructions: install module " + m.Slug, nil
+			return loadInstructionsState().OwnedBody(body), "instructions: install module " + m.Slug, nil
 		}, Reverse: func(cur []byte) (Undo, error) {
 			return undoOwnedFile(cur, "instructions: module "+m.Slug, nil)
 		}})
@@ -225,9 +225,13 @@ func escapeImport(p string) string { return strings.ReplaceAll(p, " ", "\\ ") }
 func HasManagedBlock(b []byte) bool { return bytes.Contains(b, []byte(instructionBegin)) }
 
 // RenderManagedBlock returns an entry file with its managed block rewritten
-// to load the shared policy and the enabled modules. Text outside the block
+// to load the shared policy and the enabled modules, or emptied while
+// disabled harness integration removes the imports. Text outside the block
 // is kept; broken markers are refused.
-func RenderManagedBlock(old []byte, home, target string, on ModuleEnabled) ([]byte, error) {
+func RenderManagedBlock(old []byte, home, target string, on ModuleEnabled, st InstructionsState) ([]byte, error) {
+	if st.Disabled && st.RemoveImports {
+		return managedInstructions(old, "")
+	}
 	body, err := bridgeBody(home, target, on)
 	if err != nil {
 		return nil, err

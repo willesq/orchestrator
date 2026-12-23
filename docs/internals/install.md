@@ -286,6 +286,18 @@ missing.
   `<!-- END orchestrator-managed -->` containing `@<path>` for the shared policy and then each
   enabled module in `order` (Claude, Gemini), or a read directive listing the same files (Codex).
   Only the block is ever replaced; mismatched markers abort.
+- **Disabled harness integration.** While `harness.mode` is `record_only` or `off`
+  ([daemon.md](daemon.md#harness-integration-switch)), the shared policy, every module and every
+  on-demand policy file are written as one HTML comment saying orch is disabled
+  (`install.DisabledFileBody`), so every import of them, in the managed block or anywhere else,
+  loads nothing. With `harness.disabled_instructions` `remove`, the managed block is also written
+  empty, its markers kept. Turning integration on writes the shipped files and the block back,
+  with the module toggles as they were. The edits read the switch through
+  `install.LoadInstructionsState` (read-only; a store that cannot be read counts as on). orchd's
+  settings watcher renders the same state, read from orchd's own store connection rather than
+  opening `orch.db` on every poll, so neither undoes the other and none of it is drift.
+  Reason for a comment rather than an empty file: uninstall and drift checks read an empty owned
+  file as not present, so an empty file would be left behind.
 - **Instruction modules.** `install.Modules` lists the embedded files at build time: the file name
   is the ID, the frontmatter (`title`, `group`, `order`, `description`, optional `default`, strict
   keys, optional `sensitive`) feeds the settings UI. A module is on when this machine's `orch.db` says so, else per its

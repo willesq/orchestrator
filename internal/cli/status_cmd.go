@@ -92,6 +92,7 @@ func statusDeps(cf clientFactory, s config.Settings) status.Deps {
 		RepositoryInstructions: repositoryInstructions,
 		InstructionLoad:        instructionLoad,
 		HarnessMode:            harnessmode.Load,
+		HarnessRemovesImports:  func() bool { return install.LoadInstructionsState().RemoveImports },
 		SpaceLogins: func(ctx context.Context) ([]*orchdv1.SpaceLogin, error) {
 			client, cleanup, err := cf()
 			if err != nil {

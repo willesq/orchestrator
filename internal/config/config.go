@@ -41,6 +41,9 @@ type Settings struct {
 type HarnessSettings struct {
 	// Mode is on, record_only or off (harnessmode.Mode).
 	Mode string `mapstructure:"mode"`
+	// DisabledInstructions is ignore or remove: what disabled integration
+	// does to the instruction files.
+	DisabledInstructions string `mapstructure:"disabled_instructions"`
 }
 
 // FeedsSettings controls the chat feeds (SP-060).
@@ -435,6 +438,7 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault(KeySpacesEnabled, false)
 	// Harness integration: on, as before the switch existed.
 	v.SetDefault(KeyHarnessMode, "on")
+	v.SetDefault(KeyHarnessInstructions, "ignore")
 	// Command log retention (spaces SP-015).
 	v.SetDefault("sessions.command_log.retention", "7d")
 	v.SetDefault("sessions.command_log.max_total_mb", 500)
@@ -536,32 +540,52 @@ func List(v *viper.Viper) map[string]any { return v.AllSettings() }
 // HarnessMode reads the harness integration switch from orch.db, read-only,
 // for processes that cannot ask orchd (orch-hook, the MCP servers). With no
 // store or no row it is "on", the default.
-func HarnessMode() (string, error) {
+func HarnessMode() (string, error) { return storedEnum(KeyHarnessMode, "on") }
+
+// HarnessModeIn is the harness integration switch as q holds it, "on" with
+// no row.
+func HarnessModeIn(ctx context.Context, q querier) (string, error) {
+	return storedEnumIn(ctx, q, KeyHarnessMode, "on")
+}
+
+// HarnessInstructions reads harness.disabled_instructions from orch.db,
+// read-only, for install and the instructions provider: "ignore" with no
+// store or no row.
+func HarnessInstructions() (string, error) { return storedEnum(KeyHarnessInstructions, "ignore") }
+
+// HarnessInstructionsIn is harness.disabled_instructions as q holds it,
+// "ignore" with no row.
+func HarnessInstructionsIn(ctx context.Context, q querier) (string, error) {
+	return storedEnumIn(ctx, q, KeyHarnessInstructions, "ignore")
+}
+
+// storedEnum reads one enum setting from orch.db, read-only; def with no
+// store or no row.
+func storedEnum(key, def string) (string, error) {
 	if _, err := os.Stat(paths.DBFile()); errors.Is(err, os.ErrNotExist) {
-		return "on", nil
+		return def, nil
 	}
 	conn, err := db.OpenReader()
 	if err != nil {
 		return "", err
 	}
 	defer func() { _ = conn.Close() }()
-	return HarnessModeIn(context.Background(), conn)
+	return storedEnumIn(context.Background(), conn, key, def)
 }
 
-// HarnessModeIn is the harness integration switch as q holds it, "on" with
-// no row.
-func HarnessModeIn(ctx context.Context, q querier) (string, error) {
-	f, _ := FieldFor(KeyHarnessMode)
-	raw, found, err := firstString(ctx, q, `SELECT value FROM config_values WHERE key = ?`, KeyHarnessMode)
+// storedEnumIn is one enum setting as q holds it; def with no row.
+func storedEnumIn(ctx context.Context, q querier, key, def string) (string, error) {
+	f, _ := FieldFor(key)
+	raw, found, err := firstString(ctx, q, `SELECT value FROM config_values WHERE key = ?`, key)
 	if err != nil || !found {
-		return "on", err
+		return def, err
 	}
 	v, err := ParseJSON(f, raw)
 	if err != nil {
 		return "", err
 	}
-	mode, _ := v.(string)
-	return mode, nil
+	s, _ := v.(string)
+	return s, nil
 }
 
 // SpacesEnabled reads the memory spaces switch from orch.db, read-only, for
